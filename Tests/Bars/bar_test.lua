@@ -99,7 +99,7 @@ function tests.names_columns_size_and_direction_follow_the_settings()
     local lines = Fake.Lines(api)
     assert(
         lines[#lines]
-            == "size 20, columns 4, padding 2, grow down, names off, unused off, world on, bg on, track both, feed on, feedrows 5, feedtime 30"
+            == "size 20, columns 4, padding 2, grow down, names off, unused off, world on, bg on, track both, feed off, feedrows 5, feedtime 30"
     )
     assert(api.LegacyInterruptsDB.settings.columns == 4)
 end
@@ -114,7 +114,8 @@ local function names(api)
 end
 
 function tests.two_casters_of_one_interrupt_are_told_apart_by_name()
-    local api = load()
+    local api, _, slash = load()
+    slash("names auto")
     local counterspell, kick = ns.Interrupts.ById(2139), ns.Interrupts.ById(1766)
     ns.model:Used(counterspell, "Frosty")
     ns.model:Used(kick, "Stabby")

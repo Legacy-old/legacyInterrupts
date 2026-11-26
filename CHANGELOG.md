@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 - unreleased
+## 0.1.0 - 2026-11-26 (beta)
 
 - The bar: icons with a cooldown swipe, moved by a handle (`/li unlock`), with settings for size,
   columns, padding, grow direction, names, unused interrupts, and where it shows. `/li test` fills
@@ -14,8 +14,11 @@
   client keeps hidden.
 - Enemy instants are listed as text under the bar, with their age, once `/li log on` is set up
   (`/li feed`, `/li feedrows`, `/li feedtime`).
-- `/li log on` adds a combat log filter for enemy spell casts (after a `/reload`); `/li log off`
-  removes it.
+- The addon adds its combat log filter for enemy spell casts by itself on the first login and
+  offers the one reload it takes. `/li log off` removes it, `/li log on` brings it back.
+- When your target or focus uses their interrupt, its icon appears on the bar with a countdown and
+  their name, and disappears when it is ready again. Also for interrupts that hit nothing. English
+  clients only; see the README for the limits.
 - `/li probe` records what the Forever client reports to addons around interrupts: cast events,
   power changes of the target, damage on you, combat log lines, loss of control, auras, and which
   events the client refuses. `/li mark <note>` notes a moment.

@@ -128,18 +128,6 @@ function tests.a_logout_without_a_request_writes_nothing()
     assert(#table_.filters == 2 and table_.currentFilter == 2)
 end
 
-function tests.a_failed_setup_is_said_after_the_reload()
-    local api, frame, slash = load(nil)
-    slash("log on")
-    frame:Fire("PLAYER_LOGOUT")
-    local state = api.LegacyInterruptsDB.logFilter
-    assert(state.failed == "the game has no saved combat log filters yet" and state.pending == nil)
-    ns.logSetup:Greet()
-    local lines = Fake.Lines(api)
-    assert(lines[#lines] == "The combat log filter was not added: the game has no saved combat log filters yet.")
-    assert(state.failed == nil)
-end
-
 function tests.lines_are_labelled_by_kind_and_duel_warns_when_it_is_off()
     local table_ = saved()
     local api, frame, slash = load(table_)
@@ -150,7 +138,7 @@ function tests.lines_are_labelled_by_kind_and_duel_warns_when_it_is_off()
     end
     assert(warned)
     frame:Fire("COMBAT_LOG_MESSAGE", Fake.SECRET, 1, 128 / 255, 0, 0)
-    assert(ns.prototype.log.lines[1].facts.text == "#1  CAST  rgb 255 128 0  0s ago")
+    assert(ns.prototype.log.lines[1].facts.text == "#1  CAST  rgb 255 128 0  width sealed  0s ago")
 end
 
 local CAST = { 1, 128 / 255, 0 }

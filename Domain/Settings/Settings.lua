@@ -10,13 +10,13 @@ Settings.DEFAULTS = {
     columns = 8,
     padding = 2,
     growUp = true,
-    names = "auto",
+    names = "on",
     track = "both",
     showUnused = false,
     locked = false,
     world = true,
     battleground = true,
-    feed = true,
+    feedText = false,
     feedRows = 5,
     feedSeconds = 30,
 }
@@ -37,9 +37,13 @@ local OPTIONS = {
         key = "names",
         choices = { "auto", "on", "off" },
         label = "Name on the icon",
-        choiceLabels = { auto = "When an interrupt shows twice", on = "Always", off = "Never" },
+        choiceLabels = {
+            auto = "When an interrupt shows twice",
+            on = "Always (cut to the icon's width)",
+            off = "Never",
+        },
     },
-    unused = { key = "showUnused", on = "on", off = "off", label = "Keep ready interrupts on the bar, dimmed" },
+    unused = { key = "showUnused", on = "on", off = "off", label = "Show ready interrupts of target and focus, dimmed" },
     world = { key = "world", on = "on", off = "off", label = "In the world, dungeons and raids" },
     bg = { key = "battleground", on = "on", off = "off", label = "In battlegrounds and arenas" },
     track = {
@@ -48,7 +52,7 @@ local OPTIONS = {
         label = "Whose interrupts",
         choiceLabels = { both = "Players and creatures", players = "Players only", npcs = "Creatures only" },
     },
-    feed = { key = "feed", on = "on", off = "off", label = "List enemy instants as text (needs /li log on)" },
+    feed = { key = "feedText", on = "on", off = "off", label = "Also list enemy instants as text under the bar" },
     feedrows = { key = "feedRows", min = 1, max = 10, label = "Rows of text" },
     feedtime = { key = "feedSeconds", min = 5, max = 120, label = "Seconds a row stays" },
     locked = { key = "locked", on = "on", off = "off", label = "Lock the bar (hides the handle)" },
@@ -79,6 +83,13 @@ function Settings.Normalize(saved)
     -- Before "auto" existed, names was a switch.
     if type(saved.names) == "boolean" then
         saved.names = saved.names and "on" or "auto"
+    end
+    -- Version 2: the name always shows (D-20). A saved "auto" was the earlier default, not a choice.
+    if saved.version ~= 2 then
+        if saved.names == "auto" then
+            saved.names = "on"
+        end
+        saved.version = 2
     end
     for key, default in pairs(Settings.DEFAULTS) do
         if type(saved[key]) ~= type(default) then

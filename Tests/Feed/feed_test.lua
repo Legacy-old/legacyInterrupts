@@ -3,8 +3,10 @@ local addonName, ns, Fake = ...
 -- The text feed under the bar, through the whole addon: combat log lines in, rows out.
 local CAST = { 1, 128 / 255, 0 }
 
+-- The text rows are off unless asked for (D-19); these tests ask.
 local function load()
     local api, frame = Fake.Load(ns, addonName)
+    api.LegacyInterruptsDB.settings.feedText = true
     return api, frame, api.SlashCmdList.LEGACYINTERRUPTS
 end
 
@@ -136,7 +138,7 @@ function tests.the_game_is_asked_for_log_lines_again_at_combat_and_login()
     slash("feed off")
     enabled = false
     frame:Fire("PLAYER_TARGET_CHANGED")
-    assert(enabled == false and asked == 2, "feed off: the game is left alone")
+    assert(enabled == true and asked == 3, "the icons on the bar need the lines too, text or not")
 end
 
 function tests.the_options_switch_turns_the_feed_off()

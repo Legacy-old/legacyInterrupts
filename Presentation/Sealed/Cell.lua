@@ -25,9 +25,12 @@ end
 
 -- `square` is the frame whose area the content fills. Returns the cell; `cell.content` is the frame
 -- to parent the picture and the cooldown to (anchor them to `square`, not to the content frame).
-function Cell.New(api, square, lo, hi)
-    local barA = newBar(api, square, lo - 1, lo)
-    local barB = newBar(api, square, hi, hi + 1)
+-- `span` is how far below lo (above hi) a bar's range reaches: 1 for whole numbers such as spell
+-- ids, less for measures that are not whole.
+function Cell.New(api, square, lo, hi, span)
+    span = span or 1
+    local barA = newBar(api, square, lo - span, lo)
+    local barB = newBar(api, square, hi, hi + span)
 
     local clipA = api.CreateFrame("Frame", nil, square)
     clipA:SetClipsChildren(true)
@@ -38,7 +41,16 @@ function Cell.New(api, square, lo, hi)
     clipB:SetPoint("TOPLEFT", barB:GetStatusBarTexture(), "TOPRIGHT")
     clipB:SetPoint("BOTTOMRIGHT", barB, "BOTTOMRIGHT")
 
-    return setmetatable({ a = barA, b = barB, content = clipB }, Cell)
+    return setmetatable({ a = barA, b = barB, content = clipB, span = span }, Cell)
+end
+
+-- Changes the range the cell answers to. The bars are emptied first, so a value of the old range
+-- does not show under the new one.
+function Cell:SetRange(lo, hi)
+    self.a:SetMinMaxValues(lo - self.span, lo)
+    self.b:SetMinMaxValues(hi, hi + self.span)
+    self.a:SetValue(lo - self.span)
+    self.b:SetValue(hi + self.span)
 end
 
 -- `value` may be secret: it goes straight to the bars.

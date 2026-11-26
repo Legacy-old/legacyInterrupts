@@ -10,7 +10,13 @@ LogFeed.__index = LogFeed
 ns.SealedLogFeed = LogFeed
 
 function LogFeed.New(deps)
-    return setmetatable({ client = deps.client, displays = deps.displays, count = 0, recent = {} }, LogFeed)
+    return setmetatable({
+        client = deps.client,
+        displays = deps.displays,
+        measure = deps.measure,
+        count = 0,
+        recent = {},
+    }, LogFeed)
 end
 
 function LogFeed.Events()
@@ -72,6 +78,10 @@ function LogFeed:OnEvent(_, message, r, g, b, order)
     end
     self.count = self.count + 1
     entry.number = self.count
+    if self.measure then
+        -- The line's width as the client gives it (D-16): carried along, never looked at.
+        entry.width, entry.widthKind = self.measure(message)
+    end
     table.insert(self.recent, 1, entry)
     self.recent[KEPT + 1] = nil
     for _, display in ipairs(open) do

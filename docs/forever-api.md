@@ -81,6 +81,21 @@ test` shows three rows under the handle; in a duel each enemy instant adds a row
 not; rows count up and leave after 30 s; the feed still works after opening and leaving the Combat
 Log tab; no "action blocked" from calling `SetFilteredEventsEnabled` in combat.
 
+## The width match experiment (D-16)
+
+In the prototype window each combat log line has a 24 px square at its right end with 32 cells
+(`Sealed/WidthMatch.lua`). The line goes to a hidden `FontString` with `SetText`; `GetStringWidth()`
+of it is handed to the cells' `StatusBar:SetValue` without being looked at. A second font string of
+the same font measures our candidate lines. The grey line under each log line says what the client
+answered: `width sealed`, `width plain` or `width refused`.
+
+| Question | How to see it | Answer |
+|---|---|---|
+| Does the client give a width for sealed text? | The words after `width` under a line | UNKNOWN |
+| Does the right icon show? | Target the opponent, open `/li proto`, they use their interrupt: its icon with a timer in the square | UNKNOWN |
+| Does a different instant leave the square empty? | Frost Nova, Fire Blast and the like | UNKNOWN |
+| How many candidates are equally wide? | The note at the bottom: "n candidates, m alike" | UNKNOWN (font dependent) |
+
 ## The sealed id prototype (D-11)
 
 `/li proto` shows the last six finished casts (`UNIT_SPELLCAST_SUCCEEDED`) of target, focus and
@@ -217,3 +232,66 @@ from an addon broke Blizzard's log until a reload on 70374. All SRC: GangWinrate
   was written at logout and picked up, the age counts, and the feed frame parented to the bar's
   handle draws a sealed line through `SetText`. Not yet reported: hard casts staying off, a cast
   shown twice, the feed after opening and leaving the Combat Log tab, a battleground.
+
+- 2026-11-26 about 01:52, owner, screenshot of the prototype window in a duel: no lines at all, the
+  note "width match: 16 candidates, 2 alike" (so the window built, the target's candidates were
+  measured, and two of sixteen are within a pixel of another interrupt's). The saved
+  `Blizzard_CombatLog.lua` of 01:51 has `currentFilter = 1` ("My actions"), with our filter still
+  third and at version 3: the combat log was on another filter, so no enemy lines could come. What
+  changed the pick is UNKNOWN (a click on a filter name in the Combat Log tab does it). The feed now
+  shows a warning row under the bar while that is so. The width match itself is still untested.
+
+- 2026-11-26, owner, screenshot in a duel with the "Interrupts" filter picked again (Blizzard's tab
+  shows it active): the width match works. Under the Counterspell line: "#1 CAST rgb 255 128 0
+  width plain 1s ago", and the square beside it shows a lit icon with a countdown.
+  - **`FontString:GetStringWidth()` of a combat log line returns a plain number**, not a secret.
+    The addon still only hands it to `StatusBar:SetValue` (D-18).
+  - The countdown read 14 one second after the cast: a 15 s interrupt's cell was lit, so
+    "Feral Charge" and "Counterspell" are within a pixel in this font (the note says 2 alike), and
+    the square stacks every interrupt for the target. Lanes use the target's class, which removes
+    that pair for a mage.
+  - The text feed under the bar showed the same line at "1s", so both displays get each line.
+  - Blizzard's tab also lists "cast Arcane Intellect [other player]": a destination can be a third
+    player's name, which no candidate line covers yet.
+
+## Lanes on the bar (D-18)
+
+Per lane ten ring places, each with one cell per way the line can read ("... [You]." and without a
+destination), a `Cooldown` in each cell. In-game checks open: targeting an enemy player puts their
+class's interrupts on the bar, dimmed; using one lights it with the right countdown; another instant
+does not; the icon goes dim again when the cooldown ends; the lane survives ten further enemy
+casts; frame cost when switching targets often (lane icons are reused, never freed).
+
+- 2026-11-26, owner, screenshot with lanes on the bar: the Counterspell lane's dimmed icon sits
+  above the handle and the text row reads "7s [opponent] cast Counterspell [You].", but the lane is
+  NOT lit (no countdown), though the prototype square lit a cell for the same kind of line. That
+  cell belonged to a 15 s interrupt, one of the "2 alike". Inference: the game's line is up to
+  about 1.5 units wider or narrower than our plain copy of it (its colour codes and links split the
+  text into runs), so a 0.5 tolerance missed Counterspell's own cell and hit a neighbour. The
+  tolerance is 1.5 now; the prototype shows a plain width as a number and `/li proto widths` lists
+  our lines' widths, to measure the real difference. UNKNOWN until seen.
+
+- 2026-11-26, owner, screenshot with the tolerance at 1.5 (the note reads "16 candidates, 10
+  alike"): the Counterspell line measures **183.22** (`GetStringWidth`, plain). The prototype square
+  shows a countdown of 15 at 0 s, so a 15 s interrupt's cell holds that width; nothing lit on the
+  bar, whose only lane is Counterspell. So our plain copy "[name] cast Counterspell [You]." is more
+  than 1.5 from 183.22. Inference: the game draws the line as separately coloured runs (braces,
+  name, action, spell, full stop), and letters do not tuck together across a run boundary, so the
+  real line is wider than the same words in one run. Candidates are now measured split into the
+  same runs. Our own widths were not captured; from now on the last ten plain widths and our lanes'
+  widths at that moment are saved in `LegacyInterruptsDB.widthLog` for reading after a reload.
+
+- 2026-11-26 02:06, owner, saved `widthLog` after a duel: the real line "[opponent] cast
+  Counterspell [You]." is 183.2188 wide; ours, split into colour runs, 180.55 (and 151.90 without
+  the destination). The difference, 2.67, is about one space in this font. Inference: one extra
+  space survives in the game's line (it builds the line from parts and only collapses spaces that
+  touch). Candidates now carry one extra space. The prototype square again showed another
+  interrupt's countdown (14 at 1 s), and no lane lit, as these numbers predict. Whether the line
+  without a destination has the same extra space is UNKNOWN.
+
+- 2026-11-26, owner, screenshot in a duel: **the lane lights.** Above the handle the Counterspell
+  icon with the countdown 29, and the prototype square beside the log line also reads 29 (the line
+  again 183.22 wide, "0s ago"). So a candidate split into colour runs with one extra space matches
+  the real line within 1.5, on the bar as in the window. One enemy, one spell, the "[You]" form.
+  Not yet seen: the form without a destination, other classes, the icon leaving at 0, a wrong
+  icon from another instant, a battleground.

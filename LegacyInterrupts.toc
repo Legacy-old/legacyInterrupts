@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: LegacyInterrupts
-## Notes: Tracks interrupts of enemy players and creatures on WoW Forever. 0.1.0 has the bar and a test mode (/li test) and records what the client tells addons (/li probe); it does not detect interrupts yet.
+## Notes: Shows when the enemy you target or focus has used their interrupt, with a countdown. Beta: English clients, see the README.
 ## Author: Legacy of G A N G
 ## Version: 0.1.0
 ## SavedVariables: LegacyInterruptsDB
@@ -8,10 +8,12 @@
 Domain/Spells/Interrupts.lua
 Domain/Settings/Settings.lua
 Domain/Tracking/Cooldowns.lua
+Domain/Tracking/Lanes.lua
 Domain/Bars/Layout.lua
 Domain/Feed/Lines.lua
 Domain/Sealed/Runs.lua
 Domain/Sealed/LogFilter.lua
+Domain/Sealed/Candidates.lua
 Domain/Probe/Describe.lua
 Domain/Probe/Recorder.lua
 Adapters/Bars/Client.lua
@@ -20,16 +22,21 @@ Adapters/Probe/Calls.lua
 Adapters/Probe/Client.lua
 Adapters/Probe/Store.lua
 Application/Bars/BarModel.lua
+Application/Bars/LaneWatch.lua
 Application/Sealed/Watch.lua
 Application/Sealed/LogFeed.lua
 Application/Sealed/LogSetup.lua
+Application/Sealed/WidthWatch.lua
 Application/Probe/Events.lua
 Application/Probe/Probe.lua
 Presentation/Bar/Icon.lua
+Presentation/Bar/Lane.lua
 Presentation/Bar/Bar.lua
+Presentation/Setup/ReloadPrompt.lua
 Presentation/Feed/FeedList.lua
 Presentation/Sealed/Cell.lua
 Presentation/Sealed/Row.lua
+Presentation/Sealed/WidthMatch.lua
 Presentation/Sealed/LogLines.lua
 Presentation/Sealed/Panel.lua
 Presentation/Options/Widgets.lua

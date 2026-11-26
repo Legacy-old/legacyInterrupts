@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- The prototype window (`/li proto`, D-11, D-12): the last casts of the watched units, and below
 -- them the last combat log lines, newest on top. Built on first use, since it holds a few hundred frames.
--- Ports: client (NameOf, TextureOf, Now), catalog, texture(id), actions { test(), shown(open), mark(note) }.
+-- Ports: client (NameOf, TextureOf, Now, IsSecret), catalog, texture(id), actions { test(), shown(open), mark(note) }.
 local Panel = {}
 Panel.__index = Panel
 ns.SealedPanel = Panel
@@ -21,7 +21,14 @@ local WIDTH = 420
 local TICK = 0.5
 
 function Panel.New(api, deps)
-    return setmetatable({ api = api, deps = deps, rows = {}, entries = {}, sinceTick = 0 }, Panel)
+    return setmetatable({
+        api = api,
+        deps = deps,
+        probe = deps.probe,
+        rows = {},
+        entries = {},
+        sinceTick = 0,
+    }, Panel)
 end
 
 local function heading(frame, text, y)
@@ -55,7 +62,9 @@ function Panel:Build()
         self.rows[index] = ns.SealedRow.New(api, frame, -46 - (index - 1) * ROW_HEIGHT, self.deps)
     end
     heading(frame, "Enemy instants from the combat log (/li log on sets it up)", logTop + 16)
-    self.log = LogLines.New(frame, logTop, WIDTH - 24)
+    self.log = LogLines.New(frame, logTop, WIDTH - 24, api, self.deps.texture)
+    self.matchNote = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    self.matchNote:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 210, 14)
 
     local function button(text, width, x, onClick, y)
         local widget = api.CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -141,6 +150,20 @@ function Panel:PushLine(entry)
     if self.frame then
         self.log:Push(entry)
     end
+end
+
+-- Width matching (D-16).
+function Panel:Measure(text)
+    return self.probe:Measure(text)
+end
+
+function Panel:SetCandidates(candidates, clashes)
+    if not self.frame then
+        return
+    end
+    self.log:SetCandidates(candidates, ns.Candidates.TOLERANCE, self.deps.client:Now())
+    local shown = math.min(#candidates, ns.SealedWidthMatch.POOL)
+    self.matchNote:SetText("width match: " .. shown .. " candidates, " .. clashes .. " alike")
 end
 
 function Panel:DropLine(entry)

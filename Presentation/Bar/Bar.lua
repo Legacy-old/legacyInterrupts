@@ -19,6 +19,10 @@ function Bar.New(api, deps)
         settings = deps.settings,
         onRefresh = deps.onRefresh,
         icons = {},
+        lanes = {},
+        laneIcons = {},
+        spareLanes = {},
+        sinceTick = 0,
         generation = 0,
     }, Bar)
     local frame = api.CreateFrame("Frame", nil, api.UIParent)
@@ -34,6 +38,14 @@ function Bar.New(api, deps)
     frame:SetScript("OnDragStop", function()
         frame:StopMovingOrSizing()
         self:SavePosition()
+    end)
+    -- Lanes empty themselves when their cooldown has passed; looked at twice a second while any runs.
+    frame:SetScript("OnUpdate", function(_, elapsed)
+        self.sinceTick = self.sinceTick + elapsed
+        if self.lanesRunning and self.sinceTick >= 0.5 then
+            self.sinceTick = 0
+            self:ExpireLanes()
+        end
     end)
     local back = frame:CreateTexture(nil, "BACKGROUND")
     back:SetAllPoints(frame)
@@ -76,6 +88,56 @@ function Bar:ResetPosition()
     self:Place()
 end
 
+-- The lanes to show (D-18), each { key, interrupt, widths, label }. A lane that stays keeps its
+-- icon and whatever it is showing; one that goes gives its icon back for the next new lane.
+function Bar:SetLanes(lanes, tolerance)
+    local keep = {}
+    for _, lane in ipairs(lanes) do
+        keep[lane.key] = true
+    end
+    for key, icon in pairs(self.laneIcons) do
+        if not keep[key] then
+            icon:Hide()
+            table.insert(self.spareLanes, icon)
+            self.laneIcons[key] = nil
+        end
+    end
+    for _, lane in ipairs(lanes) do
+        local icon = self.laneIcons[lane.key]
+        if not icon then
+            icon = table.remove(self.spareLanes) or ns.BarLane.New(self.api, self.frame, Settings.UNUSED_ALPHA)
+            icon:Assign({
+                texture = self.client:Texture(lane.interrupt.ids[1]),
+                duration = lane.interrupt.cooldown,
+                widths = lane.widths,
+                tolerance = tolerance,
+                name = lane.label,
+            })
+            self.laneIcons[lane.key] = icon
+        else
+            icon:SetName(lane.label)
+        end
+    end
+    self.lanes = lanes
+    self:Refresh()
+end
+
+-- An enemy cast line: its width goes to every lane, and the client lights the one it belongs to.
+function Bar:FeedLanes(width, at)
+    for _, lane in ipairs(self.lanes) do
+        self.laneIcons[lane.key]:Feed(width, at)
+    end
+    self.lanesRunning = #self.lanes > 0
+end
+
+function Bar:ExpireLanes()
+    local now, running = self.client:Now(), false
+    for _, icon in pairs(self.laneIcons) do
+        running = icon:Expire(now) or running
+    end
+    self.lanesRunning = running
+end
+
 function Bar:IconAt(index)
     if not self.icons[index] then
         self.icons[index] = ns.BarIcon.New(self.api, self.frame)
@@ -93,15 +155,28 @@ function Bar:Refresh()
     self.back:SetShown(unlocked)
     self.label:SetShown(unlocked)
 
+    -- Lanes first, in their fixed order, then what the model knows is on cooldown.
+    local laneCount = view.visible and #self.lanes or 0
     local count = view.visible and #view.icons or 0
-    local positions = Layout.Positions(count, settings)
+    local positions = Layout.Positions(laneCount + count, settings)
     local direction = settings.growUp and 1 or -1
     local firstRow = (HANDLE_HEIGHT / 2 + GAP + settings.size / 2) * direction
+    for index = 1, laneCount do
+        local position = positions[index]
+        local dim = settings.showUnused and Settings.UNUSED_ALPHA or 0
+        self.laneIcons[self.lanes[index].key]:Place(position.x, position.y + firstRow, settings.size, dim)
+    end
+    if not view.visible then
+        for _, icon in pairs(self.laneIcons) do
+            icon:Hide()
+        end
+    end
     for index = 1, count do
         local icon = view.icons[index]
+        local position = positions[laneCount + index]
         self:IconAt(index):Draw({
-            x = positions[index].x,
-            y = positions[index].y + firstRow,
+            x = position.x,
+            y = position.y + firstRow,
             size = settings.size,
             texture = self.client:Texture(icon.interrupt.ids[1]),
             alpha = icon.startedAt and 1 or Settings.UNUSED_ALPHA,

@@ -1,45 +1,88 @@
 # LegacyInterrupts
 
-An interrupt tracker for WoW Forever: a bar that shows when enemy players and creatures have used
-their interrupt and when it is ready again. Inspired by OmniBar.
+An interrupt tracker for WoW Forever, inspired by OmniBar. When the enemy player you have targeted
+or focused uses their interrupt, its icon appears on a small bar with a countdown and the player's
+name, and disappears when the interrupt is ready again. It also sees interrupts that hit nothing.
 
-**Status: 0.1.0 lists enemy instants as text; it does not pick out interrupts.** Forever hides other
-units' spells from addons. With `/li log on` the game's combat log reports each instant an enemy
-uses, and the addon lists those lines under the bar with how long ago they came. The game draws the
-text; the addon cannot read who cast what, so there are no icons yet and other instants are listed
-too.
+**Beta 0.1.0.** It has been seen working in duels against one mage (Counterspell). Everything else
+below is expected to work and needs testers.
+
+## Install
+
+1. Unzip into `World of Warcraft\_forever_\Interface\AddOns`, so that the folder
+   `Interface\AddOns\LegacyInterrupts` exists.
+2. Log in. A dialog says the addon adds a combat log filter named "Interrupts" and needs one reload.
+   Press **Reload**. That is the whole setup.
+3. Target (or focus) an enemy player. When they use their interrupt, the icon shows.
+
+`/li` opens the options. `/li unlock` shows a handle to drag the bar; `/li lock` hides it.
+
+## What it needs to work
+
+- **An English game client.** It recognises the combat log's English wording.
+- **The "Interrupts" combat log filter picked.** The addon picks it for you. If you click another
+  filter name at the top of the Combat Log chat tab, a yellow line under the bar tells you; click
+  **Interrupts** there to switch back.
+- **The enemy as your target or focus.** Only those two get icons.
+
+## Known limits
+
+- An interrupt aimed at someone else than you is not recognised yet (aimed at you, or at nothing, is).
+- Warlock Spell Lock is cast by the pet and is not recognised.
+- Another instant whose combat log line happens to be exactly as wide as the interrupt's line would
+  light the icon by mistake. Not seen so far.
+- After ten further enemy spell casts a running icon is forgotten, even if its countdown has not
+  ended. In a battleground with many enemies that will happen fast.
+- While the "Interrupts" filter is picked, your Combat Log chat tab shows enemy casts in bright
+  colours, and the GangWinrate addon cannot read its own combat log colours.
+- Cooldowns are the untalented ones: Kick 10, Pummel 10, Shield Bash 12, Counterspell 30, Earth
+  Shock 5, Feral Charge 15, Silence 45 seconds.
+
+## For testers: what to report
+
+Please try each of these against an enemy you have targeted, and say what happened:
+
+1. Their interrupt used on you while you cast, while you do not cast, and with you out of range.
+   Does the icon appear, with the right countdown and their name?
+2. A few other instant spells of theirs. Does the icon stay away?
+3. Does the icon disappear when the countdown ends?
+4. Classes other than mage: rogue (Kick), warrior (Pummel, Shield Bash), shaman (Earth Shock),
+   druid (Feral Charge), priest (Silence).
+5. A battleground: does it still work, how often is it wrong?
+
+Helpful to include: the class and name of the enemy, a screenshot, and the output of
+`/li proto widths` typed while you have them targeted. If nothing shows at all, type `/li log` and
+include its answer. Lua errors: `/console scriptErrors 1` shows them.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `/li` | Opens the options (also under Options > AddOns > LegacyInterrupts). Everything below is there too |
-| `/li test [casters]` | Puts every interrupt on the bar as if it had just been used, by one or more players. `/li clear` empties it |
+| `/li` | Opens the options (also under Options > AddOns > LegacyInterrupts) |
 | `/li unlock`, `/li lock` | Shows the handle to drag the bar, or hides it. `/li reset` puts the bar back |
 | `/li size <16-100>` | Icon size |
 | `/li columns <1-20>` | Icons per row |
 | `/li padding <0-20>` | Space between icons |
 | `/li grow up` or `down` | Where further rows go |
-| `/li names auto`, `on` or `off` | Who used the interrupt, on the icon. `auto` names them only when the same interrupt shows twice, such as two mages' Counterspells |
-| `/li unused on` or `off` | Keep interrupts that are ready on the bar, dimmed |
+| `/li names on`, `auto` or `off` | The player's name under the countdown, cut to the icon's width. `auto`: only when the same interrupt shows twice |
+| `/li unused on` or `off` | Show the ready interrupts of your target and focus, dimmed |
 | `/li world on` or `off`, `/li bg on` or `off` | Show the bar in the world, in battlegrounds |
-| `/li track both`, `players` or `npcs` | Whose interrupts get on the bar: players, creatures, or both |
-| `/li feed on` or `off` | The list of enemy instants under the bar |
-| `/li feedrows <1-10>`, `/li feedtime <5-120>` | How many rows, and how many seconds a row stays |
-| `/li settings` | Lists the settings |
-| `/li help` | Lists the commands |
-| `/li probe` | Starts recording. The same command stops it and prints a summary |
-| `/li mark <note>` | Writes a note into the recording at this moment |
-| `/li duel` | Opens the test window and starts recording, for a test fight; the same command stops the recording |
-| `/li log on`, `/li log off` | Adds a combat log filter named "Interrupts" that shows enemy spell casts, and picks it; or removes it and picks your previous filter again. Takes effect at the next `/reload`. Your own filters are not changed |
-| `/li proto` | Opens a test window that shows the casts of your target, focus and enemy nameplates, and lights an interrupt icon with its timer when the cast was one. `/li proto test` feeds it an interrupt |
-| `/li version` | Shows the version |
+| `/li track both`, `players` or `npcs` | Whose interrupts get on the bar (creatures are not recognised yet) |
+| `/li feed on` or `off` | Also list every enemy instant as text under the bar (off by default) |
+| `/li feedrows <1-10>`, `/li feedtime <5-120>` | How many text rows, and how many seconds a row stays |
+| `/li test [casters]`, `/li clear` | Sample icons to place and size the bar; remove them |
+| `/li log`, `/li log off`, `/li log on` | State of the combat log filter; remove it; add it again (each needs a `/reload`) |
+| `/li settings`, `/li help`, `/li version` | Lists settings, commands, the version |
 
-In the options you can also leave single interrupts off the bar.
+For development: `/li proto` (a diagnostic window; `/li proto widths` lists what the addon expects),
+`/li duel` and `/li probe` (record what the client reports).
 
-The recording is kept in the addon's saved variables and written to disk at `/reload` or logout. The
-last three recordings are kept. Nothing is sent to other players except one short test message to
-your own group (or to yourself) at start, stop and each mark.
+## How it works, briefly
+
+WoW Forever hides other players' spell casts from addons. The game's own combat log still writes a
+line for each cast, and an addon may show such a line but not read it. LegacyInterrupts works out
+how wide the line "[Name] cast Counterspell" would be for your target, and lets the game itself show
+the icon when a line of exactly that width arrives. The addon never learns which spell was cast.
 
 ## Author
 

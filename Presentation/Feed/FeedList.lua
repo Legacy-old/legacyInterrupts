@@ -4,13 +4,15 @@ local _, ns = ...
 -- instant: how long ago, then the combat log line as the client draws it. The line's text may be
 -- secret, so it goes straight to the font string; the addon never learns who cast what.
 -- It is also a display of the log feed (IsOpen, PushLine, DropLine).
--- Ports: lines (Add, Remove, Clear, Active), client (Now), settings(), keepLines(), anchor (the bar's handle).
+-- Ports: lines (Add, Remove, Clear, Active), client (Now), settings(), keepLines(), anchor (the bar's
+-- handle), health() ("other" when the combat log is on a filter that is not ours).
 local FeedList = {}
 FeedList.__index = FeedList
 ns.FeedList = FeedList
 
 local ROW_HEIGHT, WIDTH, AGE_WIDTH, GAP = 14, 330, 30, 4
 local TICK = 0.25
+local WARNING = "Combat log is on another filter: click Interrupts in the Combat Log tab."
 
 function FeedList.New(api, deps)
     local self = setmetatable({
@@ -18,6 +20,7 @@ function FeedList.New(api, deps)
         client = deps.client,
         settings = deps.settings,
         keepLines = deps.keepLines,
+        health = deps.health,
         anchor = deps.anchor,
         rows = {},
         sinceTick = 0,
@@ -42,14 +45,16 @@ function FeedList.Events()
     return { "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_TARGET_CHANGED" }
 end
 
+-- The same moments are when we look whether the player has picked another combat log filter: then
+-- nothing can come, and an empty feed would look like "no enemy cast anything".
 function FeedList:OnEvent()
-    if self:IsOpen() then
-        self.keepLines()
-    end
+    self.keepLines()
+    self.warn = self.health() == "other"
+    self:Refresh()
 end
 
 function FeedList:IsOpen()
-    return self.settings().feed == true
+    return self.settings().feedText == true
 end
 
 function FeedList:PushLine(entry)
@@ -97,8 +102,11 @@ end
 function FeedList:Refresh()
     local settings = self.settings()
     local now = self.client:Now()
-    local active = settings.feed and self.lines:Active(now, settings.feedSeconds, settings.feedRows) or {}
+    local active = settings.feedText and self.lines:Active(now, settings.feedSeconds, settings.feedRows) or {}
     local frame = self.frame
+    if #active == 0 and self.warn then
+        active = { { text = WARNING, warning = true } }
+    end
     frame:SetShown(#active > 0)
     if #active == 0 then
         for _, row in ipairs(self.rows) do
@@ -127,7 +135,8 @@ function FeedList:Refresh()
             else
                 row.age:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, offset)
             end
-            row.age:SetText(math.floor(now - entry.at) .. "s")
+            row.age:SetText(entry.warning and "" or (math.floor(now - entry.at) .. "s"))
+            row.text:SetTextColor(1, entry.warning and 0.82 or 1, entry.warning and 0 or 1)
             row.text:SetText(entry.text) -- possibly secret: straight to the widget
         else
             row.age:SetText("")

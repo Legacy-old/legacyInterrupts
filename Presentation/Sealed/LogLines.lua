@@ -10,8 +10,12 @@ ns.SealedLogLines = LogLines
 LogLines.COUNT = 8
 LogLines.LINE_HEIGHT = 28
 
-function LogLines.New(parent, y, width)
-    local self = setmetatable({ lines = {}, entries = {} }, LogLines)
+local SQUARE = 24
+
+-- `api` and `texture(id)` are for the width match squares (D-16), one at the right end of each line.
+function LogLines.New(parent, y, width, api, texture)
+    local self = setmetatable({ lines = {}, entries = {}, texture = texture, candidates = {} }, LogLines)
+    width = width - SQUARE - 6
     for index = 1, LogLines.COUNT do
         local top = y - (index - 1) * LogLines.LINE_HEIGHT
         local text = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -22,7 +26,9 @@ function LogLines.New(parent, y, width)
         local facts = parent:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
         facts:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, top - 12)
         facts:SetJustifyH("LEFT")
-        self.lines[index] = { text = text, facts = facts }
+        local match = ns.SealedWidthMatch.New(api, parent, SQUARE)
+        match.square:SetPoint("TOPLEFT", parent, "TOPLEFT", 12 + width + 6, top)
+        self.lines[index] = { text = text, facts = facts, match = match }
     end
     return self
 end
@@ -30,7 +36,14 @@ end
 local function facts(entry, now)
     local colour = entry.colour and ("rgb " .. table.concat(entry.colour, " ")) or "colour sealed"
     local kind = entry.kind and (entry.kind:upper() .. "  ") or ""
-    return "#" .. entry.number .. "  " .. kind .. colour .. "  " .. math.floor(now - entry.at) .. "s ago"
+    -- A plain width is shown as the number, to compare with our candidates' widths by eye.
+    local width = ""
+    if entry.widthKind == "plain" then
+        width = string.format("width %.2f  ", entry.width)
+    elseif entry.widthKind then
+        width = "width " .. entry.widthKind .. "  "
+    end
+    return "#" .. entry.number .. "  " .. kind .. colour .. "  " .. width .. math.floor(now - entry.at) .. "s ago"
 end
 
 function LogLines:Draw(now)
@@ -44,9 +57,15 @@ function LogLines:Draw(now)
                 line.text:SetTextColor(1, 1, 1)
             end
             line.facts:SetText(facts(entry, now))
+            if entry.widthKind == "sealed" or entry.widthKind == "plain" then
+                line.match:Feed(entry.width, entry.at)
+            else
+                line.match:Clear()
+            end
         else
             line.text:SetText("")
             line.facts:SetText("")
+            line.match:Clear()
         end
     end
 end
@@ -64,6 +83,14 @@ function LogLines:Push(entry)
     table.insert(self.entries, 1, entry)
     self.entries[LogLines.COUNT + 1] = nil
     self:Draw(entry.at)
+end
+
+-- New candidates: every square gets them, and the lines on show are fed again.
+function LogLines:SetCandidates(candidates, tolerance, now)
+    for _, line in ipairs(self.lines) do
+        line.match:Assign(candidates, tolerance, self.texture)
+    end
+    self:Draw(now)
 end
 
 function LogLines:Remove(entry, now)

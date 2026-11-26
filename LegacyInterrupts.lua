@@ -61,8 +61,28 @@ end
 -- Enemy casts: the prototype window (D-11), the combat log feed (D-12, D-15) and its filter (D-13).
 local function composeSealed(api, db, settings, barClient, output)
     local sealedClient = ns.SealedClient.New(api)
+    db.widthLog = {} -- diagnosis of the width match: this session's last lines only
+    -- Measures lines: the hidden ones from the client and our own candidates (D-16, D-18).
+    ns.widthProbe = ns.SealedWidthMatch.Probe.New(api, api.UIParent, function(value)
+        return sealedClient:IsSecret(value)
+    end)
+    local function spellName(interrupt)
+        return barClient:SpellName(interrupt.ids[1]) or interrupt.name
+    end
+    ns.laneWatch = ns.LaneWatch.New({
+        client = sealedClient,
+        settings = settings,
+        catalog = ns.Interrupts.LIST,
+        spellName = spellName,
+        measure = function(text)
+            return ns.widthProbe:Measure(text)
+        end,
+        bar = ns.bar,
+        log = db.widthLog,
+    })
     ns.prototype = ns.SealedPanel.New(api, {
         client = sealedClient,
+        probe = ns.widthProbe,
         catalog = ns.Interrupts.LIST,
         texture = function(id)
             return barClient:Texture(id)
@@ -71,10 +91,10 @@ local function composeSealed(api, db, settings, barClient, output)
             test = function()
                 ns.watch:Test()
             end,
-            -- The window keeps the game's log lines coming; closing it lets go only if the feed is off.
             shown = function(open)
-                if open or not settings().feed then
-                    sealedClient:KeepLines(open)
+                if open then
+                    sealedClient:KeepLines(true) -- the bar needs the lines too, so closing never stops them
+                    ns.widthWatch:Rebuild()
                 end
             end,
             mark = function(note)
@@ -90,8 +110,24 @@ local function composeSealed(api, db, settings, barClient, output)
         keepLines = function()
             sealedClient:KeepLines(true)
         end,
+        health = function()
+            return ns.logSetup:Health()
+        end,
     })
-    ns.logFeed = ns.SealedLogFeed.New({ client = sealedClient, displays = { ns.prototype, ns.feedList } })
+    ns.logFeed = ns.SealedLogFeed.New({
+        client = sealedClient,
+        displays = { ns.prototype, ns.feedList, ns.laneWatch },
+        measure = function(text)
+            return ns.widthProbe:Sealed(text)
+        end,
+    })
+    -- Width matching (D-16): candidates follow the target and focus while the window is open.
+    ns.widthWatch = ns.SealedWidthWatch.New({
+        client = sealedClient,
+        display = ns.prototype,
+        catalog = ns.Interrupts.LIST,
+        spellName = spellName,
+    })
     ns.watch = ns.SealedWatch.New({
         client = sealedClient,
         display = ns.prototype,
@@ -103,7 +139,12 @@ local function composeSealed(api, db, settings, barClient, output)
     if type(db.logFilter) ~= "table" then
         db.logFilter = {}
     end
-    ns.logSetup = ns.SealedLogSetup.New({ client = sealedClient, state = db.logFilter, output = output })
+    ns.logSetup = ns.SealedLogSetup.New({
+        client = sealedClient,
+        state = db.logFilter,
+        output = output,
+        askReload = ns.ReloadPrompt.New(api, output),
+    })
 end
 
 function ns.OnLoad(api, frame)
@@ -127,7 +168,7 @@ function ns.OnLoad(api, frame)
     -- while it records.
     ns.handlers = {}
     local events = eventPort(api, frame, ns.handlers)
-    for _, handler in ipairs({ ns.bar, ns.watch, ns.logFeed, ns.feedList, ns.logSetup }) do
+    for _, handler in ipairs({ ns.bar, ns.watch, ns.logFeed, ns.feedList, ns.logSetup, ns.widthWatch, ns.laneWatch }) do
         for _, event in ipairs(handler.Events()) do
             if not ns.handlers[event] then
                 ns.handlers[event] = {}
@@ -150,7 +191,7 @@ function ns.OnLoad(api, frame)
         client = barClient,
         actions = {
             changed = function()
-                ns.bar:Refresh()
+                ns.laneWatch:Rebuild() -- redraws the bar too
             end,
             test = function(casters)
                 ns.model:Test(casters)
@@ -176,6 +217,7 @@ function ns.OnLoad(api, frame)
         watch = ns.watch,
         logSetup = ns.logSetup,
         feed = ns.feedList,
+        lanes = ns.laneWatch,
         settings = settings,
         version = metadata(api, "Version") or "?",
     }, output)
@@ -186,7 +228,6 @@ function ns.OnLoad(api, frame)
         ns.commands:Handle(message)
     end
     ns.bar:Refresh()
-    ns.logSetup:Greet()
 end
 
 function ns.Start(api)

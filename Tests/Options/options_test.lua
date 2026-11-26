@@ -121,15 +121,17 @@ function tests.without_dropdowns_a_choice_is_a_button_that_steps()
             return create(kind, ...)
         end
     end)
+    settings.names = "auto"
     options.frame.scripts.OnShow()
     local button = options.choices.names.widget
     assert(button.text == "When an interrupt shows twice")
     button.scripts.OnClick()
-    assert(settings.names == "on" and button.text == "Always")
+    assert(settings.names == "on" and button.text == "Always (cut to the icon's width)")
 end
 
 function tests.the_names_menu_offers_the_three_choices()
     local _, options, settings = load()
+    settings.names = "auto"
     local radios = {}
     local root = {
         CreateRadio = function(_, text, isSelected, onSelect, data)

@@ -19,6 +19,7 @@ function Commands.New(deps, output)
         watch = deps.watch,
         logSetup = deps.logSetup,
         feed = deps.feed,
+        lanes = deps.lanes,
         settings = deps.settings,
         version = deps.version,
         output = output,
@@ -92,7 +93,13 @@ function Commands:Handle(message)
     elseif command == "duel" then
         self:Duel()
     elseif command == "proto" then
-        if rest:lower() == "test" then
+        if rest:lower() == "widths" then
+            local lines = self.lanes:Describe()
+            self.output(#lines == 0 and "No lanes: target or focus an enemy player." or "Our lines and their widths:")
+            for _, line in ipairs(lines) do
+                self.output(line)
+            end
+        elseif rest:lower() == "test" then
             if not self.prototype:IsOpen() then
                 self.prototype:Toggle()
             end
@@ -114,7 +121,7 @@ function Commands:Handle(message)
     elseif Settings.Knows(command) then
         local ok, reason = Settings.Set(self.settings(), command, rest)
         if ok then
-            self.bar:Refresh()
+            self.lanes:Rebuild() -- redraws the bar too
             self.options:Refresh()
             self.output(table.concat(Settings.Lines(self.settings()), ", "))
         else

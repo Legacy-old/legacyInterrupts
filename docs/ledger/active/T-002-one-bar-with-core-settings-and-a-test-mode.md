@@ -34,7 +34,7 @@ Settings, Tracking and Bars in all layers, the commands, the composition root, t
 
 ## Evidence
 
-2026-11-26: `pwsh Tools/dev.ps1 check` PASS (13 test files, 107 tests). Not run in game.
+2026-11-26: `pwsh Tools/dev.ps1 check` PASS (16 test files, 137 tests). Not run in game.
 
 ## Review
 

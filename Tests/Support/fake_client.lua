@@ -96,6 +96,14 @@ function Frame:GetText()
     return self.text
 end
 
+-- Six units per character; a secret text has a secret width, as we expect of the client.
+function Frame:GetStringWidth()
+    if rawequal(self.text, Fake.SECRET) then
+        return Fake.SECRET
+    end
+    return type(self.text) == "string" and #self.text * 6 or 0
+end
+
 function Frame:GetPoint()
     local point = self.calls.SetPoint or {}
     return point[1], point[2], point[3], point[4], point[5]

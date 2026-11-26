@@ -127,12 +127,12 @@ function tests.a_combat_log_line_is_drawn_sealed_with_its_plain_colour()
     frame:Fire("COMBAT_LOG_MESSAGE", Fake.SECRET, 124 / 255, 0.50196, 131 / 255, 7)
     local line = ns.prototype.log.lines[1]
     assert(rawequal(line.text.text, Fake.SECRET), "the text goes to the widget untouched")
-    assert(line.facts.text == "#1  rgb 124 128 131  0s ago")
+    assert(line.facts.text == "#1  rgb 124 128 131  width sealed  0s ago")
     local colour = line.text.calls.SetTextColor
     assert(math.abs(colour[1] - 124 / 255) < 0.001 and math.abs(colour[3] - 131 / 255) < 0.001)
     api.now = 603.4
     ns.prototype:Elapsed(0.6)
-    assert(line.facts.text == "#1  rgb 124 128 131  3s ago")
+    assert(line.facts.text == "#1  rgb 124 128 131  width sealed  3s ago")
 end
 
 function tests.a_sealed_colour_is_said_not_shown()
@@ -140,7 +140,7 @@ function tests.a_sealed_colour_is_said_not_shown()
     slash("proto")
     frame:Fire("COMBAT_LOG_MESSAGE", "You hit.", Fake.SECRET, 1, 1, 0)
     local line = ns.prototype.log.lines[1]
-    assert(line.facts.text == "#1  colour sealed  0s ago" and line.text.text == "You hit.")
+    assert(line.facts.text == "#1  colour sealed  width 48.00  0s ago" and line.text.text == "You hit.")
     assert(line.text.calls.SetTextColor[1] == 1)
     for index = 2, 10 do
         api.now = 100 + index
@@ -151,36 +151,23 @@ function tests.a_sealed_colour_is_said_not_shown()
     assert(ns.prototype.log.lines[1].text.text == "")
 end
 
-function tests.the_games_log_lines_are_kept_on_while_the_window_is_open()
+function tests.opening_the_window_asks_the_game_for_log_lines()
     local api, _, slash = load()
-    slash("feed off") -- with the feed on, the lines stay on after the window closes (feed_test)
-    local enabled, calls = false, {}
+    local enabled, calls = false, 0
     api.C_CombatLog = {
         AreFilteredEventsEnabled = function()
             return enabled
         end,
         SetFilteredEventsEnabled = function(on)
-            enabled = on
-            calls[#calls + 1] = on
+            enabled, calls = on, calls + 1
         end,
     }
     slash("proto")
-    assert(enabled == true)
+    assert(enabled == true and calls == 1)
     slash("proto")
-    assert(enabled == false and #calls == 2, "turned off again, since we turned them on")
-    enabled = true
+    assert(enabled == true and calls == 1, "closing leaves them on: the bar needs them")
     slash("proto")
-    slash("proto")
-    assert(enabled == true and #calls == 2, "already on: left alone, both ways")
-    enabled = false
-    slash("proto")
-    api.COMBATLOG = {
-        IsShown = function()
-            return true
-        end,
-    }
-    slash("proto")
-    assert(enabled == true, "Blizzard's own window is showing: left on")
+    assert(calls == 1, "already on: left alone")
 end
 
 function tests.duel_opens_the_window_and_records_in_one_command()

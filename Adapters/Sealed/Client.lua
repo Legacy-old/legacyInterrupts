@@ -36,6 +36,36 @@ function Client:Hostile(unit)
     return answer and "yes" or "no"
 end
 
+-- The whole name of a unit when it is a player and the client says so plainly, else nil.
+function Client:PlayerName(unit)
+    local api = self.api
+    if type(api.UnitIsPlayer) ~= "function" or type(api.GetUnitName) ~= "function" then
+        return nil
+    end
+    local isPlayer = api.UnitIsPlayer(unit)
+    if self:IsSecret(isPlayer) or not isPlayer then
+        return nil
+    end
+    local name = api.GetUnitName(unit, true)
+    if self:IsSecret(name) or type(name) ~= "string" or name == "" then
+        return nil
+    end
+    return name
+end
+
+-- A unit's class token ("MAGE"), or nil when the client hides it.
+function Client:ClassOf(unit)
+    local read = self.api.UnitClass
+    if type(read) ~= "function" then
+        return nil
+    end
+    local _, class = read(unit)
+    if self:IsSecret(class) or type(class) ~= "string" then
+        return nil
+    end
+    return class
+end
+
 -- Combat log lines only come while the game's filtered events are on, which Blizzard's combat log
 -- turns on and off with its own window. KeepLines(true) turns them on if they are off;
 -- KeepLines(false) turns them off again only if we turned them on and Blizzard's window is not

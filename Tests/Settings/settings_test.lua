@@ -6,7 +6,7 @@ local tests = {}
 function tests.nothing_saved_gives_the_defaults()
     local settings = Settings.Normalize(nil)
     assert(settings.size == 40 and settings.columns == 8 and settings.padding == 2)
-    assert(settings.growUp == true and settings.names == "auto" and settings.showUnused == false)
+    assert(settings.growUp == true and settings.names == "on" and settings.showUnused == false)
     assert(settings.locked == false and settings.world == true and settings.battleground == true)
     assert(settings.position == nil and next(settings.disabled) == nil)
 end
@@ -42,22 +42,22 @@ function tests.switches_take_their_two_words()
     local ok, reason = Settings.Set(settings, "names", "yes")
     assert(ok == false and reason == "names takes auto, on or off")
     assert(Settings.Set(settings, "names", "Off") == true and settings.names == "off")
-    assert(Settings.Normalize({ names = "sometimes" }).names == "auto")
+    assert(Settings.Normalize({ names = "sometimes" }).names == "on")
     assert(Settings.Set(settings, "colour", "red") == false)
     assert(Settings.Knows("grow") and not Settings.Knows("colour"))
 end
 
 function tests.lines_read_back_as_commands()
     local lines = Settings.Lines(Settings.Normalize(nil))
-    local expected = "size 40, columns 8, padding 2, grow up, names auto, unused off, world on, bg on, track both"
-        .. ", feed on, feedrows 5, feedtime 30"
+    local expected = "size 40, columns 8, padding 2, grow up, names on, unused off, world on, bg on, track both"
+        .. ", feed off, feedrows 5, feedtime 30"
     assert(table.concat(lines, ", ") == expected)
 end
 
 function tests.values_read_back_as_text()
     local settings = Settings.Normalize({ size = 99 })
     assert(Settings.Get(settings, "size") == "99")
-    assert(Settings.Get(settings, "grow") == "up" and Settings.Get(settings, "names") == "auto")
+    assert(Settings.Get(settings, "grow") == "up" and Settings.Get(settings, "names") == "on")
     assert(Settings.Option("size").label == "Icon size" and Settings.Option("locked").on == "on")
 end
 
@@ -72,6 +72,14 @@ function tests.players_creatures_or_both()
     assert(Settings.Tracks(settings, nil), "a unit of unknown kind is never dropped")
     local ok, reason = Settings.Set(settings, "track", "pets")
     assert(ok == false and reason == "track takes both, players or npcs")
+end
+
+function tests.the_earlier_default_for_names_becomes_always_once()
+    local old = Settings.Normalize({ names = "auto" })
+    assert(old.names == "on" and old.version == 2)
+    old.names = "auto"
+    assert(Settings.Normalize(old).names == "auto", "chosen after the change: kept")
+    assert(Settings.Normalize({ names = "off" }).names == "off")
 end
 
 function tests.an_interrupt_can_be_left_off()
