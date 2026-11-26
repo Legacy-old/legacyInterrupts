@@ -13,7 +13,7 @@ paths: ["Domain/**", "Adapters/**", "Application/**", "Presentation/**", "Tests/
 
 The bar of D-06, independent of how an interrupt is detected: icons with cooldowns, one movable bar,
 core settings, a test mode. `BarModel:Used(interrupt, source)` is the port a detection will call.
-Non-goals: detecting interrupts, an options panel (settings are `/li` commands for now), more bars.
+Non-goals: detecting interrupts, more bars. The owner added names per caster and the options panel on 2026-11-26.
 
 ## Scope
 
@@ -25,12 +25,16 @@ Settings, Tracking and Bars in all layers, the commands, the composition root, t
 - [x] Size, columns, padding, grow direction, names, show unused, world and battleground visibility
 - [x] Lock, unlock, drag by the handle, position saved, `/li reset`
 - [x] The probe still works and the bar keeps its events when the probe stops
+- [x] One icon per player who used an interrupt; names shown when an interrupt repeats (`names auto`)
+- [x] Options panel (`/li`): all settings, per-interrupt switches, test and reset buttons
+- [x] Sliders with a number box for size, columns and padding; players / creatures / both (D-10)
+- [x] Sealed id prototype window, `/li proto` (D-11); its in-game questions are in `docs/forever-api.md`
 - [x] `pwsh Tools/dev.ps1 check` passes
 - [ ] In-game checks of `docs/forever-api.md` ("APIs the bar uses") done by the owner
 
 ## Evidence
 
-2026-11-26: `pwsh Tools/dev.ps1 check` PASS (9 test files, 50 tests). Not run in game.
+2026-11-26: `pwsh Tools/dev.ps1 check` PASS (13 test files, 107 tests). Not run in game.
 
 ## Review
 

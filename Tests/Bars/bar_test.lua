@@ -86,7 +86,7 @@ end
 
 function tests.names_columns_size_and_direction_follow_the_settings()
     local api, _, slash = load()
-    slash("names on")
+    slash("names off")
     slash("columns 4")
     slash("size 20")
     slash("grow down")
@@ -97,8 +97,84 @@ function tests.names_columns_size_and_direction_follow_the_settings()
     assert(icons[1].frame.calls.SetPoint[5] == -21, "below the handle: 9 + 2 + 10")
     assert(icons[5].frame.calls.SetPoint[5] == -43, "second row one step further down")
     local lines = Fake.Lines(api)
-    assert(lines[#lines] == "size 20, columns 4, padding 2, grow down, names on, unused off, world on, bg on")
+    assert(
+        lines[#lines]
+            == "size 20, columns 4, padding 2, grow down, names off, unused off, world on, bg on, track both, feed on, feedrows 5, feedtime 30"
+    )
     assert(api.LegacyInterruptsDB.settings.columns == 4)
+end
+
+-- The name printed on each showing icon ("" when none).
+local function names(api)
+    local found = {}
+    for index = 1, #shownIcons(api) do
+        found[index] = ns.bar.icons[index].name.text
+    end
+    return found
+end
+
+function tests.two_casters_of_one_interrupt_are_told_apart_by_name()
+    local api = load()
+    local counterspell, kick = ns.Interrupts.ById(2139), ns.Interrupts.ById(1766)
+    ns.model:Used(counterspell, "Frosty")
+    ns.model:Used(kick, "Stabby")
+    ns.bar:Refresh()
+    assert(table.concat(names(api), "|") == "|", "one of each: no names")
+    ns.model:Used(counterspell, "Icy")
+    ns.bar:Refresh()
+    assert(#shownIcons(api) == 3)
+    assert(table.concat(names(api), "|") == "Frosty||Icy", "both Counterspells named, the Kick not")
+    api.now = 111
+    ns.bar:Refresh()
+    assert(table.concat(names(api), "|") == "Frosty|Icy", "the Kick is over")
+end
+
+function tests.names_can_be_always_or_never()
+    local api, _, slash = load()
+    ns.model:Used(ns.Interrupts.ById(2139), "Frosty")
+    slash("names on")
+    assert(names(api)[1] == "Frosty")
+    ns.model:Used(ns.Interrupts.ById(2139), "Icy")
+    slash("names off")
+    assert(table.concat(names(api), "|") == "|")
+end
+
+function tests.test_takes_a_number_of_casters()
+    local api, _, slash = load()
+    slash("test 2")
+    assert(#shownIcons(api) == 16)
+    local found = names(api)
+    assert(found[1] == "Test 1" and found[2] == "Test 2" and found[16] == "Test 2")
+    slash("clear")
+    slash("test 99")
+    assert(#shownIcons(api) == 32, "five casters at most, and the bar holds 32 icons")
+end
+
+function tests.an_interrupt_left_off_never_shows()
+    local api, _, slash = load()
+    ns.Settings.SetTracked(api.LegacyInterruptsDB.settings, "silence", false)
+    slash("test")
+    assert(#shownIcons(api) == 7)
+    ns.model:Used(ns.Interrupts.ById(15487), "Shadow")
+    slash("unused on")
+    assert(#shownIcons(api) == 7)
+end
+
+function tests.only_the_tracked_kind_of_unit_gets_on_the_bar()
+    local api, _, slash = load()
+    local pummel, kick = ns.Interrupts.ById(6552), ns.Interrupts.ById(1766)
+    slash("track players")
+    ns.model:Used(pummel, "Defias Enforcer", "npc")
+    ns.model:Used(kick, "Stabby", "player")
+    ns.bar:Refresh()
+    assert(#shownIcons(api) == 1)
+    slash("track npcs")
+    ns.model:Used(pummel, "Defias Enforcer", "npc")
+    ns.model:Used(kick, "Shanky", "player")
+    ns.bar:Refresh()
+    assert(#shownIcons(api) == 2, "what was already running stays")
+    slash("test")
+    assert(#shownIcons(api) == 10, "the test always shows")
 end
 
 function tests.a_wrong_value_says_what_is_expected()

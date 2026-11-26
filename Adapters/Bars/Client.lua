@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- Client port of the bar: time, zone, spell icons and timers.
--- Uses: GetTime, IsInInstance, C_Spell.GetSpellTexture (GetSpellTexture), C_Timer.After.
+-- Uses: GetTime, IsInInstance, C_Spell.GetSpellTexture (GetSpellTexture), C_Spell.GetSpellName (GetSpellInfo), C_Timer.After.
 local Client = {}
 Client.__index = Client
 ns.BarClient = Client
@@ -30,6 +30,13 @@ function Client:Texture(spellId)
     local spells = self.api.C_Spell
     local read = type(spells) == "table" and spells.GetSpellTexture or self.api.GetSpellTexture
     return type(read) == "function" and read(spellId) or UNKNOWN_ICON
+end
+
+-- The client's (localized) name of a spell, or nil.
+function Client:SpellName(spellId)
+    local spells = self.api.C_Spell
+    local read = type(spells) == "table" and spells.GetSpellName or self.api.GetSpellInfo
+    return type(read) == "function" and read(spellId) or nil
 end
 
 -- Calls fn once after `seconds`. Without timers nothing is scheduled: the bar then redraws on the

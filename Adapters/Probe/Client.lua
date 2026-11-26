@@ -41,6 +41,22 @@ function Client:Static()
         Pair("cooldownsSecret", Get(1, In(api, "C_Secrets", "ShouldCooldownsBeSecret"))),
         Pair("chatLockdown", Get(1, In(api, "C_ChatInfo", "InChatMessagingLockdown"))),
         Pair("combat", Get(1, api.InCombatLockdown)),
+        -- Why combat log lines do or do not come: whether the game sends them now, whether Blizzard's
+        -- log window shows, and which of its filters is picked.
+        Pair("logLines", Get(1, In(api, "C_CombatLog", "AreFilteredEventsEnabled"))),
+        Pair(
+            "logWindow",
+            Get(1, function()
+                return api.COMBATLOG:IsShown()
+            end)
+        ),
+        Pair(
+            "logFilter",
+            Get(1, function()
+                local saved = api.Blizzard_CombatLog_Filters
+                return saved.filters[saved.currentFilter].name
+            end)
+        ),
     }
 end
 

@@ -58,12 +58,162 @@ Functions that may be missing are guarded. None confirmed in game for this addon
 | `SetMovable`, `RegisterForDrag`, `StartMoving`, `StopMovingOrSizing`, `GetPoint(1)`, `SetClampedToScreen`, `EnableMouse` on a plain frame | Handle drag, position in `LegacyInterruptsDB.settings.position` | — | UNKNOWN |
 | `SetColorTexture`, fonts `GameFontNormalSmall`, `GameFontHighlightSmall` | Handle and name text | — | UNKNOWN |
 | `PLAYER_ENTERING_WORLD`, `ZONE_CHANGED_NEW_AREA` | Recheck where the bar shows | Event skipped | UNKNOWN |
+| `Settings.RegisterCanvasLayoutCategory`, `RegisterAddOnCategory`, `OpenToCategory(category:GetID())` | Options panel under Options > AddOns | Standalone movable window | UNKNOWN here; the same code ships in LegacySummoner 1.0.0 |
+| `UICheckButtonTemplate`, `InputBoxTemplate`, `UIPanelButtonTemplate`, `UIPanelCloseButton` | Panel controls | None | UNKNOWN here; as in LegacySummoner |
+| `CreateFrame("DropdownButton", …, "WowStyle1DropdownTemplate")`, `SetupMenu`, `CreateRadio`, `GenerateMenu` | The names choice | A button that moves to the next choice | UNKNOWN here; as in LegacySummoner |
+| `C_Spell.GetSpellName(id)` (else `GetSpellInfo`) | Interrupt names in the panel | English name from the catalog | UNKNOWN |
+| Font `GameFontRedSmall` | The panel's error line | — | UNKNOWN |
 
 In-game checks open: `/li test` shows eight icons with the right pictures and running countdowns,
 each leaves when its time is up; the same in combat; `/li unlock` then dragging the handle moves the
 bar and the place survives `/reload`; each setting changes the bar at once; `/li bg off` hides it in
-a battleground.
+a battleground. `/li test 2` shows two icons per interrupt, each with its name. `/li` opens the
+panel; each control changes the bar at once; unticking an interrupt removes it from the bar; the
+panel fits its page (560 by 560) and works with a controller.
+
+## The text feed (D-15)
+
+Rows are `FontString`s on a frame parented to the bar''s handle; the line goes to `SetText` as it
+came (sealed). `C_CombatLog.SetFilteredEventsEnabled(true)` is called again at
+`PLAYER_ENTERING_WORLD`, `PLAYER_REGEN_DISABLED` and `PLAYER_TARGET_CHANGED` while the feed is on,
+because Blizzard''s Combat Log tab turns the lines off when it hides. In-game checks open: `/li
+test` shows three rows under the handle; in a duel each enemy instant adds a row and hard casts do
+not; rows count up and leave after 30 s; the feed still works after opening and leaving the Combat
+Log tab; no "action blocked" from calling `SetFilteredEventsEnabled` in combat.
+
+## The sealed id prototype (D-11)
+
+`/li proto` shows the last six finished casts (`UNIT_SPELLCAST_SUCCEEDED`) of target, focus and
+nameplate units that are not known to be friendly. Per cast: the left square and the name are drawn
+by the client from the id (`C_Spell.GetSpellTexture`, `GetSpellName`, which accept a secret); the
+right square holds 13 cells (one per run of interrupt ids), each two `StatusBar`s fed the id with
+`SetValue` and two `SetClipsChildren` frames, with the interrupt's icon and a `Cooldown` started with
+plain numbers inside. Mechanism from `../weak_aura/prototype/aura/init.lua:80-129`.
+
+| Question | How to see it | Answer |
+|---|---|---|
+| Do the cells work on this client at all? | `/li proto test`: each press shows the next interrupt's icon in the right square | YES for plain ids (GAME 2026-11-26) |
+| Is a cooldown swipe and its number clipped with the icon? | Same: exactly one icon and one timer in the right square, nothing in it for a non-interrupt | YES: one icon, one swipe, one number per row (GAME 2026-11-26); the empty case not yet seen |
+| Do a creature's casts arrive, sealed? | Target a casting mob: rows appear with the spell's icon and name, "id sealed" | UNKNOWN |
+| Is a creature's interrupt recognised? | A mob that uses Pummel, Kick, Shield Bash or Counterspell: the right square lights with a timer | UNKNOWN |
+| Does a player's instant arrive? | Target a player (a friend works) who uses any instant: a row appears or not | UNKNOWN (Q-01) |
+| Is a player's interrupt recognised? | That player uses an interrupt, on a cast and on nothing | UNKNOWN (Q-01) |
+
+### Combat log lines in the prototype (D-12)
+
+`COMBAT_LOG_MESSAGE(text, r, g, b, order)`: the text is sealed and goes straight to `SetText`; the
+colour is kept as 0..255 per channel when plain. Lines come only while the game's filtered events
+are on (`C_CombatLog.AreFilteredEventsEnabled`, `SetFilteredEventsEnabled`; Blizzard's combat log
+turns them on and off with its window), and only those the filter picked in Blizzard's combat log
+lets through. Lua can tell a line's kind from its colour only when that filter colours lines by
+event (`settings.lineColorPriority = 3`, `colors.eventColoring`), which no Blizzard menu offers; it
+can only be written to the saved table `Blizzard_CombatLog_Filters` at logout. `ApplyFilterSettings`
+from an addon broke Blizzard's log until a reload on 70374. All SRC: GangWinrate `LogSetup.lua`.
+
+| Question | How to see it | Answer |
+|---|---|---|
+| Do lines arrive and draw? | Open `/li proto`, hit a mob: lines appear in the lower half | UNKNOWN |
+| Is the colour plain? | The grey line under each says `rgb …` or `colour sealed` | UNKNOWN |
+| Is there a line for an enemy player's instant? | Pick "Everything" in the Combat Log tab, have a player use instants near you | UNKNOWN (Q-07) |
+| And for an interrupt that hits nothing? | Same, with Kick / Counterspell on a non-casting target | UNKNOWN (Q-07) |
 
 ## Observations
 
-None yet.
+- 2026-11-26, owner, screenshot of `/li test 2` (client build not recorded): 16 icons in two rows of
+  eight above the handle, each with the right spell picture, a running countdown number and swipe.
+  Confirms on this client: `CooldownFrameTemplate` with plain `SetCooldown(GetTime(), duration)`,
+  `C_Spell.GetSpellTexture` for the first id of all eight interrupts, the handle, grow up. The names
+  were drawn under the swipe and hard to read; they moved to a frame above the cooldown.
+  Not yet reported: combat, expiry, drag and `/reload`.
+- 2026-11-26, owner, screenshot of the options panel (client build not recorded): the panel draws
+  with `UICheckButtonTemplate`, `InputBoxTemplate`, `UIPanelButtonTemplate` and the
+  `WowStyle1DropdownTemplate` dropdown; `C_Spell.GetSpellName` names all eight first ids (16979 is
+  "Feral Charge (Bear)"). The number rows were minus / box / plus then; they are sliders now
+  (template-less `Slider` with `Interface\Buttons\UI-SliderBar-Button-Horizontal`, as in Absorb),
+  not yet seen in game.
+- 2026-11-26, owner, screenshot of `/li proto test` pressed six times (client build not recorded):
+  each row's right square shows exactly the fed interrupt's icon (Kick, Pummel, Shield Bash,
+  Counterspell, Earth Shock, Feral Charge) out of 13 stacked cells, and the running ones show one
+  swipe and one countdown number (15, 3, 22); finished ones show the bare icon. So two `StatusBar`s
+  with `SetClipsChildren` frames select a cell by a plain id on this client, and a
+  `CooldownFrameTemplate` inside the clip is clipped with it, number included. Sealed ids from real
+  casts: not yet tested.
+- 2026-11-26, owner, `/li duel` recording, build 1.60.1.71139, interface 16001, open world. Player:
+  warlock 54; target and duel opponent: mage 60. 23 seconds; the mage used Counterspell once, on the
+  player who was not casting (no `UNIT_SPELLCAST_*` of the player in the recording). One sample each:
+  - **No cast event for a player's Counterspell.** Not one `UNIT_SPELLCAST_*` arrived for `target` or
+    `nameplate1` in the whole recording. Answers Q-01's first candidate: no.
+  - `C_Secrets.GetSpellCastSecrecy`, `GetSpellAuraSecrecy` and `GetSpellCooldownSecrecy` are 2
+    (`ContextuallySecret`; `NeverSecret` = 0, `AlwaysSecret` = 1) for all 21 interrupt ids.
+    `C_Spell.GetSpellName` names all 21 as expected.
+  - `C_Secrets.ShouldUnitSpellCastingBeSecret("target")` true for the enemy player, before and
+    during the duel; false for `player`. `ShouldUnitIdentityBeSecret` false for both: name, class
+    token and GUID of the enemy were plain, also through `nameplate1`.
+  - `UnitPower` is secret for the enemy and for the player himself, out of combat too; `UnitPowerMax`
+    is secret for the enemy, plain for the player. `UnitPowerType` is plain. So no cost can be read.
+  - `UNIT_POWER_UPDATE` / `UNIT_POWER_FREQUENT` for `target` do arrive, with plain timing: one at
+    +0.12 s after the Counterspell, then one about every 2.05 s (9.75, 11.72, 13.83, 15.88, 17.89),
+    which reads as regeneration ticks. Inference: an update off that rhythm is mana spent.
+  - The Counterspell silenced the player (Improved Counterspell): `UNIT_AURA` on `player` with
+    `addedAuras[1].spellId` 18469 ("Counterspell - Silenced"), plain, because it came 0.12 s before
+    combat began (`PLAYER_REGEN_DISABLED` and `ADDON_RESTRICTION_STATE_CHANGED 0 1`). In combat the
+    update's fields were secret (`isFullUpdate` secret, measuring `removedAuraInstanceIDs` raised).
+  - At the same instant `UNIT_AURA` on `target` (the mage) reported an added aura 1324401, which
+    ForeverAuras' spell data also names "Counterspell - Silenced" (`SpellNameData.lua:731`); it left
+    4.07 s later, with the player's. It is the hidden companion of the Improved Counterspell
+    silence, not a mark of Counterspell itself (research-2026-11-26.md).
+  - `LOSS_OF_CONTROL_ADDED` came for `player` and for `targettarget`, with a plain count of 1; type,
+    spell, school and duration secret. `COMBAT_TEXT_UPDATE` `SPELL_AURA_START_HARMFUL` with a secret
+    name. No `UNIT_COMBAT` (Counterspell does no damage).
+  - **No `COMBAT_LOG_MESSAGE` at all**, though the event registered. Whether the game was sending
+    lines, and which filter was picked, was not recorded; the probe records both from now on.
+  - Addon whispers to oneself are accepted and delivered, also right after the duel.
+  - A second recording 59 s later repeated it (one Counterspell on the idle player, combat starting
+    at the same instant): again no cast event, `UNIT_POWER_UPDATE` for `target` at the very instant,
+    `UNIT_AURA` for `player` and `target` together and again 4.01 s later. In combat `isFullUpdate`
+    was secret and measuring `addedAuras` raised. Two of two for the aura change on the caster.
+  - What 1324401 is, and why no combat log lines came (neither of the owner's two filters passes
+    enemy casts), is in [research-2026-11-26.md](research-2026-11-26.md).
+  - `CHAT_MSG_SPELL_HOSTILEPLAYER_DAMAGE`, `_BUFF` and `CHAT_MSG_COMBAT_HOSTILEPLAYER_HITS` do not
+    exist on this client.
+
+- 2026-11-26 about 01:27 to 01:29, owner, screenshot of the prototype window in a duel with another
+  level 60 mage, our "Interrupts" combat log filter picked (D-13; build 71139). No recording was
+  saved for this duel (the saved file was last written at 01:25, before it), so this rests on the
+  screenshot alone:
+  - **The combat log has a line for an enemy player's instant.** Four lines "[opponent] cast
+    Counterspell [You]." arrived as `COMBAT_LOG_MESSAGE`, drawn by the client from the sealed text,
+    each with the plain colour 255 128 0 that our filter gives `SPELL_CAST_SUCCESS`. Answers Q-07:
+    yes, for Counterspell used on the player. At the same time the top half showed no row for
+    them: still no cast event.
+  - A hard cast gives both: "began to cast Frostbolt." in the `SPELL_CAST_START` colour
+    (0 200 255), "cast Frostbolt [You]." in the cast colour, and a row in the top half from
+    `UNIT_SPELLCAST_SUCCEEDED` on `nameplate1` with a sealed id, its interrupt square empty.
+  - Writing a third filter into `Blizzard_CombatLog_Filters` at logout works: after the reload the
+    game used it, with `lineColorPriority = 3` and our event colours. `SetTextColor` and `SetText`
+    showed the lines with Blizzard's own inline colours and timestamp.
+  - Two of the four Counterspell lines carry the same second (01:27:05). One cast reported twice
+    (both filter entries matching: enemy as source, me as destination) or a replay of history is
+    not told apart by a screenshot. UNKNOWN.
+  - Not shown: an interrupt aimed at someone else, a melee interrupt, a battleground.
+- Same duel, two more screenshots (Blizzard's Combat Log tab on the "Interrupts" filter, and the
+  prototype window later):
+  - Casts with no target arrive too: "cast Blizzard.", "cast Conjure Mana Ruby." So the filter's
+    first entry (enemy as source) matches a duel opponent, and a cast needs no destination.
+  - Blizzard's own tab shows three Counterspell lines where our window showed four: the extra one
+    was not a cast. The feed now skips lines with `order` 1 (history replayed by the game); whether
+    that was the cause is UNKNOWN.
+  - Hard casts and the channel came as log lines and, for the hard casts, as cast events in the top
+    half (Frostbolt, Conjure Mana Ruby, Conjure Mana Citrine on `nameplate1`, ids sealed). The
+    channelled Blizzard gave no `UNIT_SPELLCAST_SUCCEEDED` row. The feed now leaves out a cast line
+    that has a cast event (`UNIT_SPELLCAST_SUCCEEDED` or `UNIT_SPELLCAST_CHANNEL_START`) within
+    0.5 s of it, so only instants remain; the 0.5 s is a guess, not measured.
+  - The filter cannot pick spells and Lua cannot read the line, so instants that are not interrupts
+    (Frost Nova, Fire Blast, ...) stay on the feed. The caster's name is inside the sealed text too.
+
+- 2026-11-26, owner, screenshot in a duel (build not recorded; same session as above): the text feed
+  works without the prototype window. Under the handle one row: "23s  [opponent] cast Counterspell
+  [You]." with Blizzard's inline colours and no timestamp, so the version 3 filter (no timestamp)
+  was written at logout and picked up, the age counts, and the feed frame parented to the bar's
+  handle draws a sealed line through `SetText`. Not yet reported: hard casts staying off, a cast
+  shown twice, the feed after opening and leaving the Combat Log tab, a battleground.

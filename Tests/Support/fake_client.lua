@@ -44,20 +44,56 @@ function Frame:CreateFontString()
     return newWidget(self.api, "FontString", self)
 end
 
+-- As in the client, a change of visibility runs OnShow or OnHide.
+function Frame:SetShown(shown)
+    shown = shown and true or false
+    local changed = self.shown ~= shown
+    self.shown = shown
+    local script = changed and self.scripts[shown and "OnShow" or "OnHide"]
+    if script then
+        script(self)
+    end
+end
+
 function Frame:Show()
-    self.shown = true
+    self:SetShown(true)
 end
 
 function Frame:Hide()
-    self.shown = false
-end
-
-function Frame:SetShown(shown)
-    self.shown = shown and true or false
+    self:SetShown(false)
 end
 
 function Frame:IsShown()
     return self.shown
+end
+
+function Frame:SetChecked(checked)
+    self.checked = checked and true or false
+end
+
+function Frame:GetChecked()
+    return self.checked
+end
+
+-- As in the client, setting a slider's value runs its OnValueChanged script.
+function Frame:SetValue(value)
+    local changed = self.value ~= value
+    self.value = value
+    if changed and self.scripts.OnValueChanged then
+        self.scripts.OnValueChanged(self, value)
+    end
+end
+
+function Frame:GetValue()
+    return self.value
+end
+
+function Frame:SetText(text)
+    self.text = text
+end
+
+function Frame:GetText()
+    return self.text
 end
 
 function Frame:GetPoint()
@@ -107,12 +143,28 @@ function Fake.New()
         return frame
     end
     api.UIParent = newWidget(api, "Frame")
+    api.opened = {}
+    api.Settings = {
+        RegisterCanvasLayoutCategory = function(frame, title)
+            return { ID = 7, frame = frame, title = title }
+        end,
+        RegisterAddOnCategory = function(category)
+            api.category = category
+        end,
+        OpenToCategory = function(id)
+            api.opened[#api.opened + 1] = id
+        end,
+    }
     api.timers = {}
     api.C_Timer = {
         After = function(seconds, fn)
             api.timers[#api.timers + 1] = { seconds = seconds, fn = fn }
         end,
     }
+    function api.UnitCanAttack(_, unit)
+        return api.hostile[unit]
+    end
+    api.hostile = {}
     function api.GetBuildInfo()
         return "1.60.1", "70938", "Nov 15 2026", 16001
     end

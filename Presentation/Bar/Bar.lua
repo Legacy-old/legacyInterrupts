@@ -1,7 +1,8 @@
 local _, ns = ...
 
 -- The bar: a handle that is dragged while unlocked, and the icon rows above or below it.
--- Ports: model (View), client (Now, Texture, After), settings() returning the settings table.
+-- Ports: model (View), client (Now, Texture, After), settings() returning the settings table,
+-- onRefresh() (optional): what else follows the bar when it redraws.
 local Bar = {}
 Bar.__index = Bar
 ns.Bar = Bar
@@ -16,6 +17,7 @@ function Bar.New(api, deps)
         model = deps.model,
         client = deps.client,
         settings = deps.settings,
+        onRefresh = deps.onRefresh,
         icons = {},
         generation = 0,
     }, Bar)
@@ -103,7 +105,7 @@ function Bar:Refresh()
             size = settings.size,
             texture = self.client:Texture(icon.interrupt.ids[1]),
             alpha = icon.startedAt and 1 or Settings.UNUSED_ALPHA,
-            name = settings.names and icon.source or nil,
+            name = icon.name,
             startedAt = icon.startedAt,
             duration = icon.duration,
         })
@@ -112,6 +114,9 @@ function Bar:Refresh()
         self.icons[index]:Hide()
     end
 
+    if self.onRefresh then
+        self.onRefresh()
+    end
     self.generation = self.generation + 1
     if view.nextExpiry then
         local generation = self.generation

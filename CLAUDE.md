@@ -7,7 +7,8 @@ spell ids, and Forever gives addons neither (`docs/forever-api.md`). Structure, 
 come from the maintainer's Summoner and LegacySettings addons (`../summoner`, `../LegacySettings`).
 The earlier work on Forever's secret values is in `../weak_aura` (`PORTING.md`, `prototype/`).
 
-`docs/task.md` is the brief: what OmniBar does, what Forever allows, and the plan.
+`docs/research-2026-11-26.md` is what Blizzard's source, the API declarations and Wowhead say about
+seeing an enemy's interrupt. `docs/task.md` is the brief: what OmniBar does, what Forever allows, and the plan.
 
 ## Layout
 
@@ -54,7 +55,10 @@ Within each layer, one folder per feature: `<Layer>/<Feature>/<Module>.lua`. No 
 | `Spells`: the interrupts and their cooldowns | `Interrupts.lua` | — | — | — |
 | `Settings`: the bar's settings (D-06), kept in `LegacyInterruptsDB.settings` | `Settings.lua` (defaults, limits, `/li <word> <value>`) | — | — | `Commands/Commands.lua` |
 | `Tracking`: which interrupts are on cooldown, per source | `Cooldowns.lua` | — | — | — |
-| `Bars`: the bar (T-002) | `Layout.lua` (icon grid, shown by zone) | `BarModel.lua` (`View`, `Test`, and `Used`: the port a detection calls) | `Bars/Client.lua` (time, zone, icons, timers) | `Bar/Icon.lua`, `Bar/Bar.lua` (handle, drag, redraw at the next expiry) |
+| `Bars`: the bar (T-002) | `Layout.lua` (icon grid, shown by zone) | `BarModel.lua` (`View` with the name rule, `Test`, and `Used`: the port a detection calls) | `Bars/Client.lua` (time, zone, icons, timers) | `Bar/Icon.lua`, `Bar/Bar.lua` (handle, drag, redraw at the next expiry) |
+| `Options`: the options panel (T-002), in the game's Settings window or its own window | — (edits through `Settings/Settings.lua`: `Option`, `Get`, `Set`, `SetTracked`) | — | — (`Bars/Client.lua` `SpellName`) | `Options/Widgets.lua` (check, slider with number box, choice, button), `Options/Options.lua` |
+| `Feed`: the text feed under the bar (D-15) | `Lines.lua` (recent lines, expiry) | — (fed by `Sealed/LogFeed.lua`) | — | `Feed/FeedList.lua` |
+| `Sealed`: prototype of recognising an interrupt from a sealed spell id (`/li proto`, D-11) | `Runs.lua` (ids as lo..hi runs), `LogFilter.lua` (our combat log filter, D-13) | `Watch.lua` (finished casts of target, focus, hostile nameplates), `LogFeed.lua` (combat log lines, D-12), `LogSetup.lua` (`/li log on|off`, written at logout) | `Sealed/Client.lua` (secret-safe reads) | `Sealed/Cell.lua` (two bars, two clips), `Row.lua`, `LogLines.lua`, `Panel.lua` |
 | `Probe`: `/li probe`, a recording of what the client reports (T-001) | `Describe.lua` (value to safe text), `Recorder.lua` (session, cap, counts) | `Events.lua` (what to listen to and keep), `Probe.lua` | `Calls.lua` (guarded calls), `Client.lua`, `Store.lua` (`LegacyInterruptsDB.probe`) | `Commands/Commands.lua` |
 
 Add a row per feature as it appears.

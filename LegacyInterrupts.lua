@@ -36,6 +36,76 @@ local function eventPort(api, frame, keep)
     return port
 end
 
+-- The bar and what it shows.
+local function composeBar(api, settings)
+    local barClient = ns.BarClient.New(api)
+    ns.model = ns.BarModel.New({
+        cooldowns = ns.Cooldowns.New(),
+        catalog = ns.Interrupts.LIST,
+        client = barClient,
+        settings = settings,
+    })
+    ns.bar = ns.Bar.New(api, {
+        model = ns.model,
+        client = barClient,
+        settings = settings,
+        onRefresh = function()
+            if ns.feedList then
+                ns.feedList:Refresh()
+            end
+        end,
+    })
+    return barClient
+end
+
+-- Enemy casts: the prototype window (D-11), the combat log feed (D-12, D-15) and its filter (D-13).
+local function composeSealed(api, db, settings, barClient, output)
+    local sealedClient = ns.SealedClient.New(api)
+    ns.prototype = ns.SealedPanel.New(api, {
+        client = sealedClient,
+        catalog = ns.Interrupts.LIST,
+        texture = function(id)
+            return barClient:Texture(id)
+        end,
+        actions = {
+            test = function()
+                ns.watch:Test()
+            end,
+            -- The window keeps the game's log lines coming; closing it lets go only if the feed is off.
+            shown = function(open)
+                if open or not settings().feed then
+                    sealedClient:KeepLines(open)
+                end
+            end,
+            mark = function(note)
+                ns.probe:Mark(note)
+            end,
+        },
+    })
+    ns.feedList = ns.FeedList.New(api, {
+        lines = ns.FeedLines.New(),
+        client = sealedClient,
+        settings = settings,
+        anchor = ns.bar.frame,
+        keepLines = function()
+            sealedClient:KeepLines(true)
+        end,
+    })
+    ns.logFeed = ns.SealedLogFeed.New({ client = sealedClient, displays = { ns.prototype, ns.feedList } })
+    ns.watch = ns.SealedWatch.New({
+        client = sealedClient,
+        display = ns.prototype,
+        catalog = ns.Interrupts.LIST,
+        onCast = function(now)
+            ns.logFeed:CastSeen(now)
+        end,
+    })
+    if type(db.logFilter) ~= "table" then
+        db.logFilter = {}
+    end
+    ns.logSetup = ns.SealedLogSetup.New({ client = sealedClient, state = db.logFilter, output = output })
+end
+
 function ns.OnLoad(api, frame)
     local function output(message)
         api.DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. message)
@@ -50,22 +120,20 @@ function ns.OnLoad(api, frame)
         return db.settings
     end
 
-    local barClient = ns.BarClient.New(api)
-    ns.model = ns.BarModel.New({
-        cooldowns = ns.Cooldowns.New(),
-        catalog = ns.Interrupts.LIST,
-        client = barClient,
-        settings = settings,
-    })
-    ns.bar = ns.Bar.New(api, { model = ns.model, client = barClient, settings = settings })
+    local barClient = composeBar(api, settings)
+    composeSealed(api, db, settings, barClient, output)
 
-    -- Each event goes to the use cases that asked for it; the probe sees every event while it records.
+    -- Each event goes to every use case that asked for it, in this order; the probe sees every event
+    -- while it records.
     ns.handlers = {}
     local events = eventPort(api, frame, ns.handlers)
-    for _, handler in ipairs({ ns.bar }) do
+    for _, handler in ipairs({ ns.bar, ns.watch, ns.logFeed, ns.feedList, ns.logSetup }) do
         for _, event in ipairs(handler.Events()) do
-            ns.handlers[event] = handler
-            events:Register(event)
+            if not ns.handlers[event] then
+                ns.handlers[event] = {}
+                events:Register(event)
+            end
+            table.insert(ns.handlers[event], handler)
         end
     end
 
@@ -76,10 +144,38 @@ function ns.OnLoad(api, frame)
         output = output,
         ids = ns.Interrupts.Ids(),
     })
+    ns.options = ns.Options.New(api, {
+        settings = settings,
+        catalog = ns.Interrupts.LIST,
+        client = barClient,
+        actions = {
+            changed = function()
+                ns.bar:Refresh()
+            end,
+            test = function(casters)
+                ns.model:Test(casters)
+                ns.feedList:Test()
+                ns.bar:Refresh()
+            end,
+            clear = function()
+                ns.model:Clear()
+                ns.feedList:Clear()
+                ns.bar:Refresh()
+            end,
+            resetPosition = function()
+                ns.bar:ResetPosition()
+            end,
+        },
+    })
     ns.commands = ns.Commands.New({
         probe = ns.probe,
         model = ns.model,
         bar = ns.bar,
+        options = ns.options,
+        prototype = ns.prototype,
+        watch = ns.watch,
+        logSetup = ns.logSetup,
+        feed = ns.feedList,
         settings = settings,
         version = metadata(api, "Version") or "?",
     }, output)
@@ -90,6 +186,7 @@ function ns.OnLoad(api, frame)
         ns.commands:Handle(message)
     end
     ns.bar:Refresh()
+    ns.logSetup:Greet()
 end
 
 function ns.Start(api)
@@ -108,8 +205,8 @@ function ns.Start(api)
             end
             return
         end
-        if ns.handlers[event] then
-            ns.handlers[event]:OnEvent(event, ...)
+        for _, handler in ipairs(ns.handlers[event] or {}) do
+            handler:OnEvent(event, ...)
         end
         ns.probe:OnEvent(event, ...)
     end)
