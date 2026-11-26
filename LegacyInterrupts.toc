@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: LegacyInterrupts
+## Notes: Tracks interrupts of enemy players and creatures on WoW Forever. 0.1.0 only records what the client tells addons (/li probe).
+## Author: Legacy of G A N G
+## Version: 0.1.0
+## SavedVariables: LegacyInterruptsDB
+
+Domain/Spells/Interrupts.lua
+Domain/Probe/Describe.lua
+Domain/Probe/Recorder.lua
+Adapters/Probe/Calls.lua
+Adapters/Probe/Client.lua
+Adapters/Probe/Store.lua
+Application/Probe/Events.lua
+Application/Probe/Probe.lua
+Presentation/Commands/Commands.lua
+LegacyInterrupts.lua

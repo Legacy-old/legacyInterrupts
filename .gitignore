@@ -1,0 +1,19 @@
+# Compiled Lua sources
+luac.out
+
+# Generated addon release output
+dist/
+*.zip
+
+# Local World of Warcraft data must never be committed
+WTF/
+Logs/
+SavedVariables/
+
+# Editor, operating-system, and temporary files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp
