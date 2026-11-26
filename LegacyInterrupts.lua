@@ -12,9 +12,10 @@ local function metadata(api, field)
     return nil
 end
 
--- The probe turns its events on and off itself. A name the client does not know, or one it refuses
--- to register, answers false and the rest still register.
-local function eventPort(api, frame)
+-- Registers events one by one: a name the client does not know, or one it refuses, answers false
+-- and the rest still register. The probe turns its events on and off through this; an event a
+-- use case holds for good (`keep`) stays registered when the probe lets go of it.
+local function eventPort(api, frame, keep)
     local utils = api.C_EventUtils
     local known = type(utils) == "table" and utils.IsEventValid
     local port = {}
@@ -28,7 +29,7 @@ local function eventPort(api, frame)
         return (pcall(frame.RegisterEvent, frame, event))
     end
     function port.Unregister(_, event)
-        if frame then
+        if frame and not keep[event] then
             pcall(frame.UnregisterEvent, frame, event)
         end
     end
@@ -43,20 +44,52 @@ function ns.OnLoad(api, frame)
     if type(api.LegacyInterruptsDB) ~= "table" then
         api.LegacyInterruptsDB = {}
     end
+    local db = api.LegacyInterruptsDB
+    db.settings = ns.Settings.Normalize(db.settings)
+    local function settings()
+        return db.settings
+    end
+
+    local barClient = ns.BarClient.New(api)
+    ns.model = ns.BarModel.New({
+        cooldowns = ns.Cooldowns.New(),
+        catalog = ns.Interrupts.LIST,
+        client = barClient,
+        settings = settings,
+    })
+    ns.bar = ns.Bar.New(api, { model = ns.model, client = barClient, settings = settings })
+
+    -- Each event goes to the use cases that asked for it; the probe sees every event while it records.
+    ns.handlers = {}
+    local events = eventPort(api, frame, ns.handlers)
+    for _, handler in ipairs({ ns.bar }) do
+        for _, event in ipairs(handler.Events()) do
+            ns.handlers[event] = handler
+            events:Register(event)
+        end
+    end
+
     ns.probe = ns.Probe.New({
         client = ns.ProbeClient.New(api),
-        store = ns.ProbeStore.New(api.LegacyInterruptsDB),
-        events = eventPort(api, frame),
+        store = ns.ProbeStore.New(db),
+        events = events,
         output = output,
         ids = ns.Interrupts.Ids(),
     })
-    ns.commands = ns.Commands.New({ probe = ns.probe, version = metadata(api, "Version") or "?" }, output)
+    ns.commands = ns.Commands.New({
+        probe = ns.probe,
+        model = ns.model,
+        bar = ns.bar,
+        settings = settings,
+        version = metadata(api, "Version") or "?",
+    }, output)
 
     api.SLASH_LEGACYINTERRUPTS1 = "/li"
     api.SLASH_LEGACYINTERRUPTS2 = "/legacyinterrupts"
     api.SlashCmdList.LEGACYINTERRUPTS = function(message)
         ns.commands:Handle(message)
     end
+    ns.bar:Refresh()
 end
 
 function ns.Start(api)
@@ -73,9 +106,12 @@ function ns.Start(api)
                 frame:UnregisterEvent("ADDON_LOADED")
                 ns.OnLoad(api, frame)
             end
-        elseif ns.probe then
-            ns.probe:OnEvent(event, ...)
+            return
         end
+        if ns.handlers[event] then
+            ns.handlers[event]:OnEvent(event, ...)
+        end
+        ns.probe:OnEvent(event, ...)
     end)
     return frame
 end

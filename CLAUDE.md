@@ -52,6 +52,9 @@ Within each layer, one folder per feature: `<Layer>/<Feature>/<Module>.lua`. No 
 | Feature | Domain | Application | Adapters | Presentation |
 |---|---|---|---|---|
 | `Spells`: the interrupts and their cooldowns | `Interrupts.lua` | — | — | — |
+| `Settings`: the bar's settings (D-06), kept in `LegacyInterruptsDB.settings` | `Settings.lua` (defaults, limits, `/li <word> <value>`) | — | — | `Commands/Commands.lua` |
+| `Tracking`: which interrupts are on cooldown, per source | `Cooldowns.lua` | — | — | — |
+| `Bars`: the bar (T-002) | `Layout.lua` (icon grid, shown by zone) | `BarModel.lua` (`View`, `Test`, and `Used`: the port a detection calls) | `Bars/Client.lua` (time, zone, icons, timers) | `Bar/Icon.lua`, `Bar/Bar.lua` (handle, drag, redraw at the next expiry) |
 | `Probe`: `/li probe`, a recording of what the client reports (T-001) | `Describe.lua` (value to safe text), `Recorder.lua` (session, cap, counts) | `Events.lua` (what to listen to and keep), `Probe.lua` | `Calls.lua` (guarded calls), `Client.lua`, `Store.lua` (`LegacyInterruptsDB.probe`) | `Commands/Commands.lua` |
 
 Add a row per feature as it appears.

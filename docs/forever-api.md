@@ -45,6 +45,25 @@ Add this addon's own observations at the bottom with the date, client build and 
 | `LOSS_OF_CONTROL_*`, `UNIT_AURA` | What a landed interrupt leaves behind |
 | `SEND`, `CHAT_MSG_ADDON` | Whether addon messages are accepted and delivered where the probe ran |
 
+## APIs the bar uses (T-002)
+
+Functions that may be missing are guarded. None confirmed in game for this addon yet.
+
+| API | Used for | Fallback if missing | In-game confirmed |
+|---|---|---|---|
+| `CreateFrame("Cooldown", nil, icon, "CooldownFrameTemplate")`, `SetCooldown(start, duration)` with plain `GetTime` numbers, `Clear`, `SetDrawEdge` | Swipe and countdown on each icon | None | UNKNOWN, also in combat |
+| `C_Spell.GetSpellTexture(id)` (else `GetSpellTexture`) | Icon picture, from each interrupt's first id | Question mark icon | UNKNOWN; wrong ids show as a question mark |
+| `C_Timer.After` | Redraw when the next cooldown ends | Redraw on the next event or command | UNKNOWN |
+| `IsInInstance()` second value (`pvp`, `arena`, else world) | Where the bar shows | Counts as world | UNKNOWN |
+| `SetMovable`, `RegisterForDrag`, `StartMoving`, `StopMovingOrSizing`, `GetPoint(1)`, `SetClampedToScreen`, `EnableMouse` on a plain frame | Handle drag, position in `LegacyInterruptsDB.settings.position` | — | UNKNOWN |
+| `SetColorTexture`, fonts `GameFontNormalSmall`, `GameFontHighlightSmall` | Handle and name text | — | UNKNOWN |
+| `PLAYER_ENTERING_WORLD`, `ZONE_CHANGED_NEW_AREA` | Recheck where the bar shows | Event skipped | UNKNOWN |
+
+In-game checks open: `/li test` shows eight icons with the right pictures and running countdowns,
+each leaves when its time is up; the same in combat; `/li unlock` then dragging the handle moves the
+bar and the place survives `/reload`; each setting changes the bar at once; `/li bg off` hides it in
+a battleground.
+
 ## Observations
 
 None yet.

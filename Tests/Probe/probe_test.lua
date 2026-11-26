@@ -2,17 +2,7 @@ local addonName, ns, Fake = ...
 
 -- The probe over the real client adapter and a fake client: start, record, stop.
 local function setup()
-    local api = Fake.New()
-    local frame = api.CreateFrame("Frame")
-    frame:SetScript("OnEvent", function(_, event, ...)
-        ns.OnLoad(api, frame)
-        ns.probe:OnEvent(event, ...)
-    end)
-    ns.OnLoad(api, frame)
-    frame:SetScript("OnEvent", function(_, event, ...)
-        ns.probe:OnEvent(event, ...)
-    end)
-    return api, frame
+    return Fake.Load(ns, addonName)
 end
 
 local function session(api)
@@ -110,7 +100,8 @@ function tests.stop_unregisters_and_tells_how_to_save()
     frame:Fire("UNIT_COMBAT", "player", "WOUND", "", Fake.SECRET, 1)
     ns.probe:Toggle()
     assert(not ns.probe:IsRunning())
-    assert(next(frame.events) == nil)
+    assert(not frame.events.UNIT_COMBAT and not frame.events.UNIT_SPELLCAST_START)
+    assert(frame.events.PLAYER_ENTERING_WORLD, "the bar keeps its events")
     local lines = Fake.Lines(api)
     assert(lines[#lines] == "Type /reload to save it to disk.")
     local before = #session(api).log

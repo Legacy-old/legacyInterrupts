@@ -19,8 +19,51 @@ Fake.SECRET = setmetatable({}, {
     end,
 })
 
+-- A frame, texture or font string. A method the fake does not know records its arguments in
+-- `calls`, so layout calls need no fakes and tests can read what was last set.
 local Frame = {}
-Frame.__index = Frame
+local frameMeta = {
+    __index = function(_, key)
+        return Frame[key] or function(self, ...)
+            self.calls[key] = { n = select("#", ...), ... }
+        end
+    end,
+}
+
+local function newWidget(api, kind, parent, template)
+    local widget = { api = api, kind = kind, parent = parent, template = template }
+    widget.events, widget.scripts, widget.calls, widget.shown = {}, {}, {}, true
+    return setmetatable(widget, frameMeta)
+end
+
+function Frame:CreateTexture()
+    return newWidget(self.api, "Texture", self)
+end
+
+function Frame:CreateFontString()
+    return newWidget(self.api, "FontString", self)
+end
+
+function Frame:Show()
+    self.shown = true
+end
+
+function Frame:Hide()
+    self.shown = false
+end
+
+function Frame:SetShown(shown)
+    self.shown = shown and true or false
+end
+
+function Frame:IsShown()
+    return self.shown
+end
+
+function Frame:GetPoint()
+    local point = self.calls.SetPoint or {}
+    return point[1], point[2], point[3], point[4], point[5]
+end
 
 function Frame:RegisterEvent(event)
     if self.api.refused[event] then
@@ -58,11 +101,18 @@ function Fake.New()
     function api.GetTime()
         return api.now
     end
-    function api.CreateFrame()
-        local frame = setmetatable({ api = api, events = {}, scripts = {} }, Frame)
+    function api.CreateFrame(kind, _, parent, template)
+        local frame = newWidget(api, kind, parent, template)
         api.frames[#api.frames + 1] = frame
         return frame
     end
+    api.UIParent = newWidget(api, "Frame")
+    api.timers = {}
+    api.C_Timer = {
+        After = function(seconds, fn)
+            api.timers[#api.timers + 1] = { seconds = seconds, fn = fn }
+        end,
+    }
     function api.GetBuildInfo()
         return "1.60.1", "70938", "Nov 15 2026", 16001
     end
@@ -92,6 +142,25 @@ function Fake.New()
         end,
     }
     return api
+end
+
+-- Frames of one kind, in creation order; with `template`, only those made from it.
+function Fake.Frames(api, kind, template)
+    local found = {}
+    for _, frame in ipairs(api.frames) do
+        if frame.kind == kind and (not template or frame.template == template) then
+            found[#found + 1] = frame
+        end
+    end
+    return found
+end
+
+-- Loads the addon into a fresh fake client and returns the client and the event frame.
+function Fake.Load(ns, addonName)
+    local api = Fake.New()
+    local frame = ns.Start(api)
+    frame:Fire("ADDON_LOADED", addonName)
+    return api, frame
 end
 
 -- Chat lines without the addon's coloured prefix.

@@ -35,7 +35,8 @@ function tests.the_command_explains_itself_and_knows_the_version()
     api.SlashCmdList.LEGACYINTERRUPTS("")
     api.SlashCmdList.LEGACYINTERRUPTS("  VERSION ")
     local lines = Fake.Lines(api)
-    assert(lines[1]:find("^/li probe"))
+    assert(lines[1]:find("^/li test"))
+    assert(lines[4]:find("^/li probe"))
     assert(lines[#lines] == "version 0.1.0")
 end
 

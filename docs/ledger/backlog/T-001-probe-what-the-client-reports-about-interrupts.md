@@ -1,7 +1,7 @@
 ---
 id: "T-001"
 title: "Probe what the client reports about interrupts"
-status: "active"
+status: "backlog"
 priority: "P1"
 depends_on: []
 paths: ["Domain/**", "Adapters/**", "Application/**", "Presentation/**", "Tests/**", "LegacyInterrupts.lua", "LegacyInterrupts.toc"]
