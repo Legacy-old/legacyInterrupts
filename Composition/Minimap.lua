@@ -16,6 +16,8 @@ function ns.ComposeMinimap(api, db, settings, barClient, version, output)
                 lines[1] = { "Combat log filter: ready", true }
             elseif health == "other" then
                 lines[1] = { "Combat log is on another filter: /li fix", false }
+            elseif health == "copy" then
+                lines[1] = { "Combat log is on a changed copy of the filter: /li fix", false }
             else
                 lines[1] = { "Combat log filter not set up yet: /reload", false }
             end

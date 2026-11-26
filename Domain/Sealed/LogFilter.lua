@@ -217,7 +217,12 @@ function LogFilter.Sound(saved)
     if newer(filter) then
         return true
     end
-    if filter.legacyInterruptsVersion ~= LogFilter.VERSION or type(filter.settings) ~= "table" then
+    return filter.legacyInterruptsVersion == LogFilter.VERSION and LogFilter.AsBuilt(filter)
+end
+
+-- Whether a filter's text settings, events and colours are as we build them, the version mark apart.
+function LogFilter.AsBuilt(filter)
+    if type(filter) ~= "table" or type(filter.settings) ~= "table" then
         return false
     end
     for key, value in pairs(LogFilter.SETTINGS) do
@@ -237,6 +242,17 @@ function LogFilter.Sound(saved)
         end
     end
     return true
+end
+
+-- Whether the picked filter carries our name but is a changed copy of ours (made in the game's chat
+-- settings, then edited): its lines are worded or coloured differently, so nothing is recognised.
+-- Only said, never repaired: a copy is the player's own.
+function LogFilter.ChangedCopy(saved)
+    if not LogFilter.IsCurrent(saved) or saved.currentFilter == LogFilter.Find(saved) then
+        return false
+    end
+    local picked = saved.filters[saved.currentFilter]
+    return not newer(picked) and not LogFilter.AsBuilt(picked)
 end
 
 -- Rebuilds an installed filter that is not sound where it is, leaving the picked filter alone.

@@ -215,7 +215,7 @@ check(
     "log off in one: the filter stays, the others use it"
 )
 saved.currentFilter = 1
-w = session(ALL, saved, states)
+session(ALL, saved, states)
 check(
     states.LegacyInterrupts.pending == nil and states.LegacyInterrupts.optedOut == true,
     "the opted-out addon queues nothing"
@@ -238,13 +238,33 @@ check(
 saved = { currentFilter = 2, filters = { filter("My actions"), filter("What happened to me?") } }
 states = {}
 session(ALL, saved, states)
-saved.filters[4] = w.LogFilter and filter("Interrupts") or nil
+local function copyOf(value)
+    if type(value) ~= "table" then
+        return value
+    end
+    local result = {}
+    for key, inner in pairs(value) do
+        result[key] = copyOf(inner)
+    end
+    return result
+end
+saved.filters[4] = copyOf(saved.filters[3])
+saved.filters[4].legacyInterruptsVersion = nil -- a copy need not carry the mark
 saved.currentFilter = 4
 w = session(ALL, saved, states)
 check(#w.dialogs == 0, "a picked copy named Interrupts: no dialog")
 for _, addon in ipairs(ALL) do
     check(w.setups[addon]:Health() == "ok", addon .. " takes the copy as picked")
 end
+-- 8b. The copy was changed: every addon says so, none asks, none repairs it (it is the player's).
+saved.filters[4].settings.braces = false
+before = dump(saved)
+w = session(ALL, saved, states)
+check(#w.dialogs == 0, "a changed copy: no dialog")
+for _, addon in ipairs(ALL) do
+    check(w.setups[addon]:Health() == "copy", addon .. " sees that the picked copy was changed")
+end
+check(dump(saved) == before, "and the table is left as it was")
 
 -- 9. An older build of one addon beside newer ones (it only talks, as before): nothing breaks.
 saved = { currentFilter = 2, filters = { filter("My actions"), filter("What happened to me?") } }

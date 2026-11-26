@@ -107,12 +107,27 @@ function Test-LineLimit {
     Write-Host "All scripts at most $MaxLines lines"
 }
 
+# The three addons that share one combat log filter, run against one saved filter table
+# (docs/combat-log-alignment.md, section 5). Skipped when the other repositories are not beside this one.
+function Invoke-Shared {
+    $parent = Split-Path -Parent $Root
+    $script = Join-Path $parent 'legacyInterrupts/Tools/three_addons_test.lua'
+    $missing = @('legacyInterrupts', 'legacyECDC', 'legacyIncommingCc') |
+        Where-Object { -not (Test-Path -LiteralPath (Join-Path $parent $_) -PathType Container) }
+    if ($missing -or -not (Test-Path -LiteralPath $script -PathType Leaf)) {
+        Write-Host "skipped: the three repositories are not side by side"
+        return
+    }
+    Invoke-Native (Find-Lua) @($script)
+}
+
 function Invoke-Check {
     Write-Host '==> format'; Invoke-Format -CheckOnly
     Write-Host '==> lint'; Invoke-Native (Get-Tool 'luacheck') (@('--config', '.luacheckrc', '--codes') + (Get-LuaPaths))
     Write-Host '==> lines'; Test-LineLimit
     Write-Host '==> toc'; $toc = Get-Toc; Write-Host "$Name $($toc.Version), $($toc.Files.Count) files"
     Write-Host '==> test'; Invoke-Test
+    Write-Host '==> shared filter'; Invoke-Shared
     Write-Host '==> ledger'; Invoke-Native (Get-Tool 'python') @((Join-Path $PSScriptRoot 'ledger.py'), 'check')
 }
 

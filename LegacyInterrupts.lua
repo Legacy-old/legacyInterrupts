@@ -280,8 +280,13 @@ function ns.Start(api)
             end
             return
         end
+        -- One use case failing must not keep the event from the others (the filter is set up at
+        -- login and written at logout by the last of them). The error still reaches the game.
         for _, handler in ipairs(ns.handlers[event] or {}) do
-            handler:OnEvent(event, ...)
+            local ok, problem = pcall(handler.OnEvent, handler, event, ...)
+            if not ok and type(api.geterrorhandler) == "function" then
+                api.geterrorhandler()(problem)
+            end
         end
         ns.probe:OnEvent(event, ...)
     end)

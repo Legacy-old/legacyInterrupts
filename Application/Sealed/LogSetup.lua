@@ -20,6 +20,7 @@ ns.SealedLogSetup = LogSetup
 
 local LogFilter = ns.LogFilter
 local SELF = "LegacyInterrupts"
+local COMMAND = "/li"
 local SHARERS = { "LegacyECDC", "LegacyIncomingCC" }
 
 function LogSetup.New(deps)
@@ -49,7 +50,11 @@ function LogSetup:Health()
     if not LogFilter.Find(saved) then
         return "none"
     end
-    return LogFilter.IsCurrent(saved) and "ok" or "other"
+    if not LogFilter.IsCurrent(saved) then
+        return "other"
+    end
+    -- "copy": a filter of our name is picked, but it is a copy that was changed. Said, never repaired.
+    return LogFilter.ChangedCopy(saved) and "copy" or "ok"
 end
 
 -- The other addons that use the same filter (docs/combat-log-alignment.md): the first one running.
@@ -115,6 +120,10 @@ end
 function LogSetup:Report()
     local pending = self.state.pending and (", " .. self.state.pending .. " at the next /reload") or ""
     self.output("Combat log filter: " .. self:Status() .. pending .. ".")
+    if self:Health() == "copy" then
+        self.output("The picked 'Interrupts' filter is a changed copy: enemy casts may not be recognised.")
+        self.output("Pick the original 'Interrupts' filter in the Combat Log tab, or type " .. COMMAND .. " fix.")
+    end
 end
 
 function LogSetup:AtLogout()
@@ -150,22 +159,29 @@ function LogSetup:AtLogin()
     if self.greeted then
         return
     end
-    self.greeted = true
     local state = self.state
     if state.failed then
         self.output("The combat log filter was not added: " .. state.failed .. ".")
         state.failed = nil
     end
     local saved = self.client:LogFilters()
-    if not state.optedOut and type(saved) == "table" and not LogFilter.Sound(saved) then
-        -- An older version, or its settings were changed: it is rebuilt at logout by itself.
+    if type(saved) ~= "table" then
+        return -- the game's combat log is not loaded yet: the next entering-world looks again
+    end
+    self.greeted = true
+    if not state.optedOut and not LogFilter.Sound(saved) then
+        -- An older version, or its settings were changed: it is rebuilt at logout by itself. When
+        -- it is not the picked one either, the same reload picks it.
+        if not LogFilter.IsCurrent(saved) then
+            state.pending = "on"
+        end
         self.askReload(
             "LegacyInterrupts needs to put its combat log filter right (it was changed, or the addon was updated).\n"
                 .. "It takes one reload."
         )
         return
     end
-    if state.optedOut or type(saved) ~= "table" or self:Status() == "on" then
+    if state.optedOut or self:Status() == "on" then
         return
     end
     if LogFilter.Find(saved) then

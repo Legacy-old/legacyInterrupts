@@ -134,6 +134,12 @@ end
 function Fake.New()
     local api = { messages = {}, frames = {}, refused = {}, unknown = {}, sent = {}, now = 100 }
     api.SlashCmdList = {}
+    -- The game's error handler. In a test an error is a failure, unless the test puts its own here.
+    api.geterrorhandler = function()
+        return function(problem)
+            error(problem, 0)
+        end
+    end
     api.DEFAULT_CHAT_FRAME = {
         AddMessage = function(_, text)
             api.messages[#api.messages + 1] = text

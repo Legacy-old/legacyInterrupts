@@ -56,4 +56,28 @@ function tests.every_interrupt_id_maps_back()
     assert(ns.Interrupts.ById(133) == nil)
 end
 
+function tests.one_failing_use_case_does_not_keep_an_event_from_the_others()
+    local api = Fake.New()
+    local problems, reached = {}, 0
+    api.geterrorhandler = function()
+        return function(problem)
+            problems[#problems + 1] = problem
+        end
+    end
+    local frame = ns.Start(api)
+    frame:Fire("ADDON_LOADED", addonName)
+    local handlers = ns.handlers.PLAYER_ENTERING_WORLD
+    handlers[1].OnEvent = function()
+        error("broken")
+    end
+    handlers[#handlers + 1] = {
+        OnEvent = function()
+            reached = reached + 1
+        end,
+    }
+    frame:Fire("PLAYER_ENTERING_WORLD")
+    assert(reached == 1, "the later use cases still got the event")
+    assert(#problems == 1 and problems[1]:find("broken", 1, true), "and the game still hears of the error")
+end
+
 return tests
