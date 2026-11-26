@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- The bar: a handle that is dragged while unlocked, and the icon rows above or below it.
--- Ports: model (View), client (Now, Texture, After), settings() returning the settings table,
+-- Ports: model (View), client (Now, Texture, After: true when it will call back), settings() returning the settings table,
 -- onRefresh() (optional): what else follows the bar when it redraws.
 local Bar = {}
 Bar.__index = Bar
@@ -10,6 +10,7 @@ ns.Bar = Bar
 local Layout, Settings = ns.Layout, ns.Settings
 
 local HANDLE_WIDTH, HANDLE_HEIGHT, GAP = 120, 18, 2
+local FIRST, STEP = 2, 2 -- new lane icons made at once, and per frame after that (D-32)
 
 function Bar.New(api, deps)
     local self = setmetatable({
@@ -100,9 +101,6 @@ function Bar:SetLanes(lanes, tolerance)
     -- running on it (D-22): it "lingers" after the wanted lanes, gets no further lines, and goes
     -- when its last place has run out.
     local now, shown = self.client:Now(), {}
-    for _, lane in ipairs(lanes) do
-        shown[#shown + 1] = lane
-    end
     for _, old in ipairs(self.lanes) do
         if not keep[old.key] then
             if self.laneIcons[old.key]:Expire(now) then
@@ -113,24 +111,59 @@ function Bar:SetLanes(lanes, tolerance)
             end
         end
     end
-    for _, lane in ipairs(lanes) do
+    self.wanted, self.tolerance = lanes, tolerance
+    self:BuildLanes(shown, FIRST)
+end
+
+-- Gives the wanted lanes their icons, in order, and shows those that have one, then the lingering
+-- lanes of `lingering` (other entries in it are ignored). A spare icon is used at once. Making a
+-- new one costs a few hundred frames, so at most `budget` are made now and the rest a few per
+-- frame (D-32): until then a lane is not on the bar and gets no line. A newer list simply replaces
+-- the wanted one, so a step never builds a lane nobody wants. Without a timer all are made now.
+function Bar:BuildLanes(lingering, budget)
+    local shown, waiting = {}, false
+    for _, lane in ipairs(self.wanted) do
         local icon = self.laneIcons[lane.key]
-        if not icon then
-            icon = table.remove(self.spareLanes)
-                or ns.BarLane.New(self.api, self.frame, Settings.UNUSED_ALPHA, self.fonts)
-            icon:Assign({
-                texture = self.client:Texture(lane.interrupt.ids[1]),
-                duration = lane.interrupt.cooldown,
-                signatures = lane.signatures,
-                tolerance = tolerance,
-                name = lane.label,
-            })
-            self.laneIcons[lane.key] = icon
-        else
+        if icon then
             icon:SetName(lane.label)
+        else
+            icon = table.remove(self.spareLanes)
+            if not icon and budget > 0 then
+                budget = budget - 1
+                icon = ns.BarLane.New(self.api, self.frame, Settings.UNUSED_ALPHA, self.fonts)
+            end
+            if icon then
+                icon:Assign({
+                    texture = self.client:Texture(lane.interrupt.ids[1]),
+                    duration = lane.interrupt.cooldown,
+                    signatures = lane.signatures,
+                    tolerance = self.tolerance,
+                    name = lane.label,
+                })
+                self.laneIcons[lane.key] = icon
+            end
+        end
+        if icon then
+            shown[#shown + 1] = lane
+        else
+            waiting = true
+        end
+    end
+    for _, lane in ipairs(lingering) do
+        if lane.lingering then
+            shown[#shown + 1] = lane
         end
     end
     self.lanes = shown
+    if waiting and not self.building then
+        self.building = self.client:After(0, function()
+            self.building = false
+            self:BuildLanes(self.lanes, STEP)
+        end)
+        if not self.building then
+            return self:BuildLanes(self.lanes, math.huge)
+        end
+    end
     self:Refresh()
 end
 

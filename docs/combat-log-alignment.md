@@ -10,7 +10,9 @@ out why an icon did not light.
 Status words: **GAME** seen on the client, **SOURCE** read in Blizzard's UI source, **TEST** proven
 by an offline test only, **ASSUMED** reasoned, **UNKNOWN** not yet looked at.
 
-Written 2026-11-26. Client build of the game observations: 1.60.1.71139 where recorded.
+Written 2026-11-26; brought up to date the same day after the drill of the three addons (each
+addon's `docs/drill-2026-11-26.md`). Client build of the game observations: 1.60.1.71139 where
+recorded.
 
 ## 1. The addons and their files
 
@@ -92,7 +94,9 @@ What was measured, all on 2026-11-26:
 | The old cut against real lines in all four fonts (Blink, Frost Nova, Cone of Cold with no destination, Counterspell [You]): real minus ours 0.000 / +1.333 / +0.666 / -0.666; Arcane Power 0.000 / +0.666 / +0.666 / -0.666 | GAME, LegacyECDC 0.1.4 `widthLog` and LegacyInterrupts' `widthLog` |
 | 0.666 is one screen pixel at that UI scale; the amount depends on the spell | inferred from the numbers |
 | With copies built from the client strings and all four fonts matched, icons light with countdowns in a duel (four lit) | GAME, LegacyECDC 0.1.5, screenshot |
-| So Forever has the eight strings and builds cast lines from them | follows from the line above; the saved strings were not read back |
+| So Forever has the eight strings and builds cast lines from them | follows from the line above |
+| The eight strings as saved by LegacyECDC and LegacyIncomingCC: `TEXT_MODE_A_STRING_2` is `"%1$s %3$s %2$s %4$s %5$s. %6$s"`, so a copy ends in a full stop and one space | GAME, read from both saved `widthLog.strings` |
+| 30 real cast lines measured by LegacyECDC and by LegacyIncomingCC in the same session: the same plain widths in all four fonts, line for line | GAME, both saved `widthLog.lines`. No enemy player was expected then, so no copy was compared |
 | Which form each lit line had ("[You]" or no destination) | UNKNOWN, not recorded |
 
 So the "one extra space" was not a space the game writes. It was rounding that came out right in
@@ -102,7 +106,8 @@ one font. With a tolerance of 0.25 and four fonts the old cut can light nothing.
 
 The same in all three: `COMBAT_LOG_MESSAGE(text, r, g, b, order)`; `order == 1` (history replayed)
 is skipped; the colour gives the kind; for each font a hidden font string takes the text and
-`GetStringWidth()` is handed on unread, to status bars (`SetValue`). Each addon keeps two font
+`GetStringWidth()` is handed on unread, to status bars (`SetValue`); LegacyECDC alone compares the
+plain numbers in Lua instead (`Match.lua`, section 6). Each addon keeps two font
 strings per font, one for the client's lines and one for its own copies, under one invisible
 holder on `UIParent`.
 
@@ -115,8 +120,11 @@ One filter serves all three. The saved filter table is edited only at logout (a 
 | First login, no filter | each asks for one reload | three prompts; one reload is enough, all three write at that logout |
 | That logout | each builds the filter anew and picks it (a filter marked newer is only picked) | one `Interrupts` filter, picked; whoever writes last, the content is the same |
 | Every later logout | each rebuilds only a filter it finds not sound | nothing is rebuilt |
+| Login before the game's filter table is loaded | each waits and looks again at the next entering-world (`LogSetup:AtLogin` marks itself greeted only once the table is there) | set up as soon as the table exists. TEST |
+| Login with the filter **changed and not picked** | each asks for the reload and marks the filter to be picked (`pending = "on"`) | one reload rebuilds it and picks it. TEST |
+| Login with a **changed copy** of the filter picked (a second filter named `Interrupts` whose settings, events or colours are not ours) | each reports it: `LogSetup:Health()` is `"copy"`, the `log` command and the tooltips say so. Nobody asks, nobody repairs (`LogFilter.ChangedCopy`) | the copy is the player's; `fix` picks the original again. A copy that is as we build it counts as picked, with or without the version mark. TEST |
 | `/li log off`, `/ecdc log off`, `/licc log off` | stops that addon's own setup; **the filter stays while one of the other two is loaded** (`LogSetup:Sharer`) | no addon takes the filter from another. TEST |
-| Login with the filter installed but **another one picked** (the player clicked it in the Combat Log tab) | each marks the filter to be picked again at the next logout (`pending = "on"`); only the first loaded of the three by name (`LogSetup:Leads`: LegacyECDC, then LegacyIncomingCC, then LegacyInterrupts) offers the reload | one dialog; at the reload the filter is picked again, nothing is added or rebuilt. TEST |
+| Login with the filter installed but **another one picked** (the player clicked it in the Combat Log tab) | each marks the filter to be picked again at the next logout (`pending = "on"`); only the first loaded of the three by name (`LogSetup:Leads`: LegacyECDC, then LegacyIncomingCC, then LegacyInterrupts) offers the reload | one dialog; at the reload the filter is picked again and built anew where it is, with the same content; nothing is added. TEST |
 | `/li fix`, `/ecdc fix`, `/licc fix`, and LegacyInterrupts' Fix button under its warning (`LogSetup:Fix`) | marks the filter to be picked, ends that addon's `log off`, reloads | picked again after the reload. Nothing is applied during the session. TEST |
 | Lines switched off by the game (its Combat Log tab hides) | each calls `C_CombatLog.SetFilteredEventsEnabled(true)` at entering world, entering combat and target change, while it wants lines | none switches them off |
 
@@ -136,7 +144,8 @@ one could be picked. So the rule is one filter and one way of getting it picked 
 `Tools/three_addons_test.lua` in LegacyInterrupts runs the three addons' own `LogFilter.lua` and
 `LogSetup.lua` against one saved table: fresh install, later sessions (the table stays byte for byte
 the same), another filter picked, the fix from each addon, every subset of the three, `log off`,
-a picked copy. Run it after any change to those files in any of the three.
+a picked copy, a picked copy that was changed. It is part of `dev.ps1 check` in all three (skipped
+when the three repositories are not side by side), so it runs after any change to those files.
 
 "Sound" is one rule, the same code in all three (`LogFilter.Sound`, since 2026-11-26):
 
@@ -172,14 +181,15 @@ LegacyIncomingCC needs nothing the filter lacks: it uses cast lines only.
 
 | | LegacyInterrupts | LegacyECDC | LegacyIncomingCC |
 |---|---|---|---|
-| Whose lines are expected | target and focus when players, not the player; a pet's interrupt under the pet's name | the target, a player, not friendly, class known | target, focus, nameplates: players, hostile unless friendly ones are wanted; 4 by default, 8 at most |
+| Whose lines are expected | target and focus when players, not the player and not plainly friendly; a pet's interrupt under the pet's name | every enemy player once targeted (not friendly, class known), up to 40, the bar shows the target's; a pet's spell under the pet's name once the pet was seen | target, focus, nameplates: players, hostile unless friendly ones are wanted; 4 by default, 8 at most |
 | Forms of a line | "[You]" and no destination | "[You]" and no destination | "[You]" and no destination; a party member's name for single-target class instants; for a defensive no destination or the caster's own name |
 | Names of a spell | every name the client has for its ids | one name per catalog entry | every name the client has for its ids |
 | A unit's name | `GetUnitName(unit, true)` | `GetUnitName(unit, true)` | `UnitName`, joined as "Name-Realm" (`GetUnitName` raises on a hidden name) |
 | Fonts matched | all loaded when the client strings are there; the first only with the fallback cut | all loaded | all loaded |
-| Comparison | nested cells (`Cell.Chain`) | gates (`Gate`) | nested cells (`Cell.Chain`) |
+| Comparison | nested cells (`Cell.Chain`) | in Lua, plain numbers only (`Match.Find`) | nested cells (`Cell.Chain`) |
 | Lines measured | every line, any kind | cast lines | cast lines |
-| A cast line close to a cast event (a hard cast) | dropped, within 0.5 s | kept | kept |
+| A cast line close to a cast event (a hard cast) | kept for the lanes; left out of the text feed and the prototype window, within 0.5 s | kept | kept |
+| How long a lit icon survives further cast lines | six lines (the lane's ring) | until its cooldown ends (Lua knows the match) | five lines (the instant places), two seconds at most |
 
 Until 2026-11-26 they also differed where they must not: LegacyInterrupts and LegacyIncomingCC
 built their copies with the old cut, the filter's tooltip had three wordings, a filter was

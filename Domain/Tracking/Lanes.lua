@@ -17,13 +17,16 @@ function Lanes.Build(units, catalog, wanted)
             for _, interrupt in ipairs(catalog) do
                 -- A pet's interrupt needs the pet's name: the combat log names the pet, not the owner.
                 -- Without a pet in sight there is no name to expect, so no lane.
-                local caster = unit.name
+                -- Its name is part of the lane's key (D-30): another pet is another lane, built for its
+                -- own line, and the old pet's lane goes as any lane that is no longer wanted.
+                local caster, key = unit.name, unit.name .. "\0" .. interrupt.key
                 if interrupt.pet then
                     caster = unit.pet
+                    key = caster and key .. "\0" .. caster
                 end
                 if caster and (not unit.class or interrupt.class == unit.class) and wanted(interrupt) then
                     lanes[#lanes + 1] = {
-                        key = unit.name .. "\0" .. interrupt.key,
+                        key = key,
                         source = unit.name,
                         caster = caster,
                         interrupt = interrupt,

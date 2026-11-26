@@ -57,6 +57,11 @@ function LogSetup:Health()
     return LogFilter.ChangedCopy(saved) and "copy" or "ok"
 end
 
+-- Whether the player has switched the filter off (`log off`): a reload then sets nothing up.
+function LogSetup:OptedOut()
+    return self.state.optedOut == true
+end
+
 -- The other addons that use the same filter (docs/combat-log-alignment.md): the first one running.
 function LogSetup:Sharer()
     for _, name in ipairs(SHARERS) do

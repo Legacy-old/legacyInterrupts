@@ -1,7 +1,8 @@
 # WoW Forever client API notes
 
-What we know about the client LegacyInterrupts targets, and where it came from. Nothing below was
-observed by this addon yet. **GAME** = an in-game observation recorded in another repo or addon,
+What we know about the client LegacyInterrupts targets, and where it came from. The tables came
+first, from other repos and sources; this addon's own in-game observations are the dated entries
+further down. **GAME** = an in-game observation recorded in another repo or addon,
 **SRC** = read in addon source, **DOC** = Blizzard API declaration, **UNKNOWN** = not established.
 Add this addon's own observations at the bottom with the date, client build and what was done.
 
@@ -69,7 +70,7 @@ each leaves when its time is up; the same in combat; `/li unlock` then dragging 
 bar and the place survives `/reload`; each setting changes the bar at once; `/li bg off` hides it in
 a battleground. `/li test 2` shows two icons per interrupt, each with its name. `/li` opens the
 panel; each control changes the bar at once; unticking an interrupt removes it from the bar; the
-panel fits its page (560 by 560) and works with a controller.
+panel fits its page (560 by 588) and works with a controller.
 
 ## The minimap button (D-25)
 
@@ -265,11 +266,15 @@ from an addon broke Blizzard's log until a reload on 70374. All SRC: GangWinrate
 
 ## Lanes on the bar (D-18)
 
-Per lane ten ring places, each with one cell per way the line can read ("... [You]." and without a
+Per lane six ring places (`RING = 6`), each with one cell per way the line can read ("... [You]." and without a
 destination), a `Cooldown` in each cell. In-game checks open: targeting an enemy player puts their
 class's interrupts on the bar, dimmed; using one lights it with the right countdown; another instant
-does not; the icon goes dim again when the cooldown ends; the lane survives ten further enemy
-casts; frame cost when switching targets often (lane icons are reused, never freed).
+does not; the icon goes dim again when the cooldown ends; the lane survives five further enemy
+casts (the sixth overwrites it); frame cost when switching targets often (lane icons are reused,
+never freed). Open since 0.1.10: `UNIT_PET` comes for the target's pet (a targeted warlock changes
+pets: the Spell Lock lane follows without targeting again, D-30); `UNIT_FACTION` comes when a duel
+starts and ends (the opponent's lanes appear and go, D-31); the hitch when first targeting a player
+whose class the client hides (seven lanes each, built two per frame, D-32).
 
 - 2026-11-26, owner, screenshot with lanes on the bar: the Counterspell lane's dimmed icon sits
   above the handle and the text row reads "7s [opponent] cast Counterspell [You].", but the lane is

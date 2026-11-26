@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.10 - 2026-11-26 (beta)
+
+- Fixed: after a warlock changed pets, the Spell Lock icon still waited for the old pet's line and
+  never lit. Each pet now has its own place; the old pet's countdown runs out and goes.
+- A player you cannot attack no longer gets places on the bar. A duel opponent gets them when the
+  duel starts, without targeting again.
+- Targeting a player whose class the game hides no longer builds every icon in one go: the first
+  two are there at once and the rest follow over the next frames.
+- Fixed: a name on an icon could run past the icon's edge when its place was used again for a
+  spell with more names.
+- After `/li log off` the minimap tooltip says "Combat log filter switched off: /li log on" instead
+  of asking for a reload that does nothing.
+- A changed filter that is not picked is put right and picked by one reload; setup waits for the
+  game's filter table; a changed copy of the filter that is picked is reported by `/li log` and the
+  minimap tooltip, never repaired.
+- One failing use case no longer keeps an event from the others.
+- The three-addon filter test is part of the check gate.
+
 ## 0.1.9 - 2026-11-26 (beta)
 
 - When another combat log filter is picked, the addon cannot see enemy casts. It now puts that right

@@ -4,7 +4,7 @@ An interrupt tracker for WoW Forever, inspired by OmniBar. When the enemy player
 or focused uses their interrupt, its icon appears on a small bar with a countdown and the player's
 name, and disappears when the interrupt is ready again. It also sees interrupts that hit nothing.
 
-**Beta 0.1.9.** It has been seen working in duels against a mage (Counterspell, an earlier version) and a rogue (Kick, 0.1.6). Everything else
+**Beta 0.1.10.** It has been seen working in duels against a mage (Counterspell, an earlier version) and a rogue (Kick, 0.1.6). Everything else
 below is expected to work and needs testers. Updating: replace the folder; coming from 0.1.0 the addon asks for one reload to
 put its combat log filter right.
 
@@ -22,7 +22,8 @@ sample icons; its tooltip says whether the combat log filter is ready). `/li` op
 
 ## What it needs to work
 
-- **An English game client.** It recognises the combat log's English wording.
+- **Tested on an English game client only.** The addon builds the lines it looks for from the
+  game's own words, so other languages may work; nobody has tried one yet.
 - **The "Interrupts" combat log filter picked.** The addon picks it for you. If you click another
   filter name at the top of the Combat Log chat tab, a yellow warning under the bar tells you; click
   **Interrupts** there to switch back, or press the **Fix** button under the warning (`/li fix`),
@@ -32,9 +33,11 @@ sample icons; its tooltip says whether the combat log filter is ready). `/li` op
 
 ## Known limits
 
-- An interrupt aimed at someone else than you is not recognised yet (aimed at you, or at nothing, is).
+- Only an interrupt aimed at you, or one the combat log writes without a target, is seen. One
+  aimed at someone else is not recognised yet.
+- A player you cannot attack gets no icons. A duel opponent gets them when the duel starts.
 - Warlock Spell Lock is cast by the felhunter: it is recognised only while the pet is in sight when
-  you target or focus the warlock.
+  you target or focus the warlock. Another pet gets its own icon.
 - Do not change the settings of the "Interrupts" combat log filter. If you do, the addon asks for a
   reload and puts them back.
 - Another instant whose combat log line is exactly as wide as the interrupt's line would light the
@@ -46,7 +49,7 @@ sample icons; its tooltip says whether the combat log filter is ready). `/li` op
 - While the "Interrupts" filter is picked, your Combat Log chat tab shows enemy casts in bright
   colours, and the GangWinrate addon cannot read its own combat log colours.
 - Cooldowns are the untalented ones: Kick 10, Pummel 10, Shield Bash 12, Counterspell 30, Earth
-  Shock 5, Feral Charge 15, Silence 45 seconds.
+  Shock 5, Feral Charge 15, Spell Lock 30, Silence 45 seconds.
 
 ## For testers: what to report
 

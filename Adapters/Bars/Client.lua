@@ -39,11 +39,13 @@ function Client:SpellName(spellId)
     return type(read) == "function" and read(spellId) or nil
 end
 
--- Calls fn once after `seconds`. Without timers nothing is scheduled: the bar then redraws on the
--- next event or command instead.
+-- Calls fn once after `seconds` and returns true. Without timers nothing is scheduled and it
+-- returns false: the bar then redraws on the next event or command instead.
 function Client:After(seconds, fn)
     local timer = self.api.C_Timer
     if type(timer) == "table" and type(timer.After) == "function" then
         timer.After(seconds, fn)
+        return true
     end
+    return false
 end

@@ -235,7 +235,7 @@ function tests.a_warlocks_spell_lock_lane_expects_the_pets_name()
     end
     frame:Fire("UNIT_PET", "target")
     assert(laneKeys() == "Legacy Foe:spelllock", "the lane is the warlock's")
-    local icon = ns.bar.laneIcons["Legacy Foe\0spelllock"]
+    local icon = ns.bar.laneIcons["Legacy Foe\0spelllock\0Shaafenn"]
     local expected = #ns.Candidates.Lines("Shaafenn", "Spell Lock")[1].marked * 6
     assert(icon.places[1][1].cell.a.calls.SetMinMaxValues[2] == expected - 0.25, "but the line names the pet")
     assert(icon.places[1][1].label.text == "Legacy Foe" and icon.duration == 30)

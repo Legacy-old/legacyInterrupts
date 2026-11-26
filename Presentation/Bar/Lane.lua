@@ -63,6 +63,9 @@ function Lane:Assign(view)
             if not item then
                 item = newItem(self.api, self.square, self.fonts)
                 self.places[place][index] = item
+                if self.size then
+                    item.label:SetWidth(self.size) -- made after the lane was placed: cut like the others
+                end
             end
             item.cell:SetRanges(ns.Candidates.Ranges(widths, view.tolerance))
             item.icon:SetTexture(view.texture)

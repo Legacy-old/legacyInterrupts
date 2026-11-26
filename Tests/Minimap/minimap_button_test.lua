@@ -119,6 +119,18 @@ function tests.the_tooltip_follows_the_combat_log_filter()
     assert(api.tooltip[2]:find("^Combat log is on another filter"))
 end
 
+function tests.the_tooltip_says_how_to_switch_the_filter_back_on()
+    local api, button, slash = load()
+    button.scripts.OnEnter(button)
+    assert(api.tooltip[2] == "Combat log filter not set up yet: /reload")
+    slash("log off")
+    button.scripts.OnEnter(button)
+    assert(api.tooltip[2] == "Combat log filter switched off: /li log on", "a reload would do nothing")
+    slash("log on")
+    button.scripts.OnEnter(button)
+    assert(api.tooltip[2] == "Combat log filter not set up yet: /reload")
+end
+
 function tests.a_drag_follows_the_cursor_and_saves_the_angle()
     local api, button = load(function(fake)
         fake.GetCursorPosition = function()

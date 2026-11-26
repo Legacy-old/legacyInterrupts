@@ -3,7 +3,7 @@ local _, ns = ...
 -- Use case (D-18): keep the bar's lanes in step with who the player targets and focuses, and hand
 -- each enemy cast line's width on to them. It is a display of the log feed (IsOpen, PushLine,
 -- DropLine). The addon never compares a width itself: lanes are fixed, the client lights them.
--- Ports: client (PlayerName, ClassOf, PetName, Now, LogStrings), settings(), catalog, spellNames(interrupt) (every
+-- Ports: client (PlayerName, Hostile, ClassOf, PetName, Now, LogStrings), settings(), catalog, spellNames(interrupt) (every
 -- name the client has for it), measure(text) (its signature: the width in each font),
 -- bar (SetLanes, FeedLanes), log (a saved list, optional).
 local LaneWatch = {}
@@ -28,7 +28,21 @@ function LaneWatch.New(deps)
 end
 
 function LaneWatch.Events()
-    return { "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_ENTERING_WORLD", "UNIT_PET" }
+    -- UNIT_FACTION: who can be attacked has changed (a duel starts or ends, D-31). Nothing depends
+    -- on it arriving: entering combat and every cast line look again (Stance).
+    return {
+        "PLAYER_TARGET_CHANGED",
+        "PLAYER_FOCUS_CHANGED",
+        "PLAYER_ENTERING_WORLD",
+        "UNIT_PET",
+        "UNIT_FACTION",
+        "PLAYER_REGEN_DISABLED",
+    }
+end
+
+-- What the client says now about attacking the target and the focus, as one text to compare.
+function LaneWatch:Stance()
+    return self.client:Hostile("target") .. "/" .. self.client:Hostile("focus")
 end
 
 function LaneWatch:OnEvent()
@@ -39,12 +53,17 @@ end
 function LaneWatch:Rebuild()
     local client, settings = self.client, self.settings()
     local units = {}
+    self.stance, self.passed = self:Stance(), false
     if Settings.Tracks(settings, "player") then
         local me = client:PlayerName("player")
         for _, unit in ipairs({ "target", "focus" }) do
             local name = client:PlayerName(unit)
-            if name and name ~= me then
+            -- Not a player the client plainly says cannot be attacked (D-31); a sealed answer counts
+            -- as an enemy.
+            if name and name ~= me and client:Hostile(unit) ~= "no" then
                 units[#units + 1] = { name = name, class = client:ClassOf(unit), pet = client:PetName(unit) }
+            elseif name and name ~= me then
+                self.passed = true -- passed over as a friend: may be an enemy a moment later (a duel)
             end
         end
     end
@@ -84,12 +103,17 @@ function LaneWatch:Describe()
     return lines
 end
 
+-- Lines are wanted while there are lanes, and while a player was passed over as a friend: a line is
+-- then the moment to look again.
 function LaneWatch:IsOpen()
-    return self.count > 0
+    return self.count > 0 or self.passed == true
 end
 
 -- Only lines our own filter marks as a finished cast, and only when the client gave a width.
 function LaneWatch:PushLine(entry)
+    if self:Stance() ~= self.stance then
+        self:Rebuild() -- friend became enemy or the reverse with no event: before the line is fed
+    end
     if entry.kind == "cast" and (entry.widthKind == "sealed" or entry.widthKind == "plain") then
         self.bar:FeedLanes(entry.widths, entry.at)
         self:Note(entry)

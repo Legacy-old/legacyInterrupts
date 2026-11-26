@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: LegacyInterrupts
-## Notes: Shows when the enemy you target or focus has used their interrupt, with a countdown. Beta: English clients, see the README.
+## Notes: Shows when the enemy you target or focus has used their interrupt, with a countdown. Beta: tested on English clients only, see the README.
 ## Author: Legacy of G A N G
-## Version: 0.1.9
+## Version: 0.1.10
 ## SavedVariables: LegacyInterruptsDB
 
 Domain/Spells/Interrupts.lua

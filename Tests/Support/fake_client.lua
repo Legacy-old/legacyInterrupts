@@ -178,7 +178,7 @@ function Fake.New()
     function api.UnitCanAttack(_, unit)
         return api.hostile[unit]
     end
-    api.hostile = {}
+    api.hostile = { target = true, focus = true } -- who the tests target is an enemy unless they say otherwise
     function api.GetBuildInfo()
         return "1.60.1", "70938", "Nov 15 2026", 16001
     end
