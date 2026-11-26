@@ -62,7 +62,7 @@ function Panel:Build()
         self.rows[index] = ns.SealedRow.New(api, frame, -46 - (index - 1) * ROW_HEIGHT, self.deps)
     end
     heading(frame, "Enemy instants from the combat log (/li log on sets it up)", logTop + 16)
-    self.log = LogLines.New(frame, logTop, WIDTH - 24, api, self.deps.texture)
+    self.log = LogLines.New(frame, logTop, WIDTH - 24, api, self.deps.texture, self.probe:Fonts())
     self.matchNote = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     self.matchNote:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 210, 14)
 

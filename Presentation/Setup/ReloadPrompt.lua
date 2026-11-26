@@ -25,7 +25,7 @@ function ReloadPrompt.New(api, output)
                 api.ReloadUI()
             end,
             OnCancel = function()
-                output("The combat log filter is added at your next /reload or logout.")
+                output("The combat log filter is put right at your next /reload or logout.")
             end,
             timeout = 0,
             whileDead = true,

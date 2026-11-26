@@ -5,14 +5,18 @@ local _, ns = ...
 -- secret, so it goes straight to the font string; the addon never learns who cast what.
 -- It is also a display of the log feed (IsOpen, PushLine, DropLine).
 -- Ports: lines (Add, Remove, Clear, Active), client (Now), settings(), keepLines(), anchor (the bar's
--- handle), health() ("other" when the combat log is on a filter that is not ours).
+-- handle), health() ("other" when the combat log is on a filter that is not ours), fix() (picks ours
+-- again, by a reload).
 local FeedList = {}
 FeedList.__index = FeedList
 ns.FeedList = FeedList
 
 local ROW_HEIGHT, WIDTH, AGE_WIDTH, GAP = 14, 330, 30, 4
 local TICK = 0.25
-local WARNING = "Combat log is on another filter: click Interrupts in the Combat Log tab."
+-- Shown instead of the feed while another combat log filter is picked: short enough for a row each,
+-- with a button under them that puts it right.
+local WARNING = { "Enemy casts are not seen: wrong combat log filter.", "Click Interrupts above the Combat Log, or:" }
+local FIX_LABEL, FIX_WIDTH, FIX_HEIGHT = "Fix (reloads)", 110, 20
 
 function FeedList.New(api, deps)
     local self = setmetatable({
@@ -21,6 +25,7 @@ function FeedList.New(api, deps)
         settings = deps.settings,
         keepLines = deps.keepLines,
         health = deps.health,
+        fix = deps.fix,
         anchor = deps.anchor,
         rows = {},
         sinceTick = 0,
@@ -36,6 +41,17 @@ function FeedList.New(api, deps)
     end)
     frame:Hide()
     self.frame = frame
+    -- The way out of the warning. A click is the player's own, so the reload is theirs.
+    local button = api.CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    button:SetSize(FIX_WIDTH, FIX_HEIGHT)
+    button:SetText(FIX_LABEL)
+    button:SetScript("OnClick", function()
+        if self.fix then
+            self.fix()
+        end
+    end)
+    button:Hide()
+    self.fixButton = button
     return self
 end
 
@@ -104,9 +120,11 @@ function FeedList:Refresh()
     local now = self.client:Now()
     local active = settings.feedText and self.lines:Active(now, settings.feedSeconds, settings.feedRows) or {}
     local frame = self.frame
-    if #active == 0 and self.warn then
-        active = { { text = WARNING, warning = true } }
+    local warning = #active == 0 and self.warn
+    if warning then
+        active = { { text = WARNING[1], warning = true }, { text = WARNING[2], warning = true } }
     end
+    self.fixButton:SetShown(warning == true)
     frame:SetShown(#active > 0)
     if #active == 0 then
         for _, row in ipairs(self.rows) do
@@ -124,6 +142,12 @@ function FeedList:Refresh()
         frame:SetPoint("BOTTOM", self.anchor, "TOP", 0, GAP)
     end
     frame:SetSize(WIDTH, #active * ROW_HEIGHT)
+    self.fixButton:ClearAllPoints()
+    if below then
+        self.fixButton:SetPoint("TOP", frame, "BOTTOM", 0, -GAP)
+    else
+        self.fixButton:SetPoint("BOTTOM", frame, "TOP", 0, GAP)
+    end
     for index = 1, math.max(#active, #self.rows) do
         local row = self:RowAt(index)
         local entry = active[index]

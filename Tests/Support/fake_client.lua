@@ -186,7 +186,11 @@ function Fake.New()
         GetAddOnMetadata = function(_, field)
             return field == "Version" and "0.1.0" or nil
         end,
+        IsAddOnLoaded = function(name)
+            return api.loadedAddOns[name] == true
+        end,
     }
+    api.loadedAddOns = {}
     api.C_EventUtils = {
         IsEventValid = function(event)
             return not api.unknown[event]

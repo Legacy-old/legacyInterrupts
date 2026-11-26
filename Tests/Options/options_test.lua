@@ -62,7 +62,7 @@ function tests.a_switch_saves_and_the_bar_follows()
     local api, options, settings = load()
     click(options.checks.unused, true)
     assert(settings.showUnused == true)
-    assert(shownIcons(api) == 8, "placeholders are out at once")
+    assert(shownIcons(api) == 0, "no target, so nothing to dim")
     click(options.checks.locked, true)
     assert(settings.locked == true and api.frames[2].calls.EnableMouse[1] == false)
 end
@@ -106,7 +106,7 @@ function tests.whose_interrupts_is_a_menu_of_three()
     local menu = options.choices.track.widget
     menu.calls.SetupMenu[1](menu, root)
     assert(radios[1].text == "Players and creatures" and radios[2].text == "Players only")
-    assert(radios[3].text == "Creatures only" and radios[1].isSelected())
+    assert(radios[3].text == "Creatures only (not recognised yet)" and radios[1].isSelected())
     radios[2].onSelect()
     assert(settings.track == "players" and radios[2].isSelected())
 end

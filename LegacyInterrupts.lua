@@ -53,6 +53,9 @@ local function composeBar(api, settings)
             if ns.feedList then
                 ns.feedList:Refresh()
             end
+            if ns.minimap then
+                ns.minimap:Refresh()
+            end
         end,
     })
     return barClient
@@ -66,19 +69,38 @@ local function composeSealed(api, db, settings, barClient, output)
     ns.widthProbe = ns.SealedWidthMatch.Probe.New(api, api.UIParent, function(value)
         return sealedClient:IsSecret(value)
     end)
-    local function spellName(interrupt)
-        return barClient:SpellName(interrupt.ids[1]) or interrupt.name
-    end
+    -- Every font when the copies come from the client's own strings (D-27), else the first (D-26).
+    ns.bar.fonts = ns.Candidates.Matched(ns.widthProbe:Fonts(), sealedClient:LogStrings())
+    local spellNames = ns.ComposeSpellNames(barClient)
+    ns.audit = ns.SealedAudit.New({
+        client = barClient,
+        spellName = function(id)
+            return barClient:SpellName(id)
+        end,
+        spellNames = spellNames,
+        measure = function(text)
+            return ns.widthProbe:Measure(text)
+        end,
+        strings = function()
+            return sealedClient:LogStrings()
+        end,
+        catalog = ns.Interrupts.LIST,
+        store = db,
+        output = output,
+    })
     ns.laneWatch = ns.LaneWatch.New({
         client = sealedClient,
         settings = settings,
         catalog = ns.Interrupts.LIST,
-        spellName = spellName,
+        spellNames = spellNames,
         measure = function(text)
             return ns.widthProbe:Measure(text)
         end,
         bar = ns.bar,
         log = db.widthLog,
+        noting = function()
+            return db.notes == true
+        end,
     })
     ns.prototype = ns.SealedPanel.New(api, {
         client = sealedClient,
@@ -113,6 +135,9 @@ local function composeSealed(api, db, settings, barClient, output)
         health = function()
             return ns.logSetup:Health()
         end,
+        fix = function()
+            ns.logSetup:Fix()
+        end,
     })
     ns.logFeed = ns.SealedLogFeed.New({
         client = sealedClient,
@@ -126,7 +151,7 @@ local function composeSealed(api, db, settings, barClient, output)
         client = sealedClient,
         display = ns.prototype,
         catalog = ns.Interrupts.LIST,
-        spellName = spellName,
+        spellNames = spellNames,
     })
     ns.watch = ns.SealedWatch.New({
         client = sealedClient,
@@ -144,6 +169,9 @@ local function composeSealed(api, db, settings, barClient, output)
         state = db.logFilter,
         output = output,
         askReload = ns.ReloadPrompt.New(api, output),
+        reload = function()
+            return type(api.ReloadUI) == "function" and (api.ReloadUI() or true)
+        end,
     })
 end
 
@@ -208,6 +236,8 @@ function ns.OnLoad(api, frame)
             end,
         },
     })
+    local version = metadata(api, "Version") or "?"
+    ns.minimap = ns.ComposeMinimap(api, db, settings, barClient, version, output)
     ns.commands = ns.Commands.New({
         probe = ns.probe,
         model = ns.model,
@@ -218,8 +248,12 @@ function ns.OnLoad(api, frame)
         logSetup = ns.logSetup,
         feed = ns.feedList,
         lanes = ns.laneWatch,
+        notes = function(on)
+            db.notes = on or nil
+        end,
+        audit = ns.audit,
         settings = settings,
-        version = metadata(api, "Version") or "?",
+        version = version,
     }, output)
 
     api.SLASH_LEGACYINTERRUPTS1 = "/li"

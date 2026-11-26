@@ -105,7 +105,11 @@ function Options:Build()
         self.sliders[word], self.boxes[word] = slider, box
         y = y - ROW
     end
+    local switchesTop = y
     y = self:Switches(BAR_SWITCHES, y)
+    -- Beside "Lock the bar" (the third switch), so the panel does not grow.
+    self:Switches({ "minimap" }, switchesTop)
+    self.checks.minimap:SetPoint("TOPLEFT", LEFT + 300, switchesTop - 2 * ROW)
     y = self:ChoiceRow("names", y) - 12
 
     y = self:Heading("Show the bar", y)

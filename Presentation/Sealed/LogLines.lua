@@ -13,7 +13,7 @@ LogLines.LINE_HEIGHT = 28
 local SQUARE = 24
 
 -- `api` and `texture(id)` are for the width match squares (D-16), one at the right end of each line.
-function LogLines.New(parent, y, width, api, texture)
+function LogLines.New(parent, y, width, api, texture, fonts)
     local self = setmetatable({ lines = {}, entries = {}, texture = texture, candidates = {} }, LogLines)
     width = width - SQUARE - 6
     for index = 1, LogLines.COUNT do
@@ -26,7 +26,7 @@ function LogLines.New(parent, y, width, api, texture)
         local facts = parent:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
         facts:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, top - 12)
         facts:SetJustifyH("LEFT")
-        local match = ns.SealedWidthMatch.New(api, parent, SQUARE)
+        local match = ns.SealedWidthMatch.New(api, parent, SQUARE, fonts)
         match.square:SetPoint("TOPLEFT", parent, "TOPLEFT", 12 + width + 6, top)
         self.lines[index] = { text = text, facts = facts, match = match }
     end
@@ -58,7 +58,7 @@ function LogLines:Draw(now)
             end
             line.facts:SetText(facts(entry, now))
             if entry.widthKind == "sealed" or entry.widthKind == "plain" then
-                line.match:Feed(entry.width, entry.at)
+                line.match:Feed(entry.widths, entry.at)
             else
                 line.match:Clear()
             end

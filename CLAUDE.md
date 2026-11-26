@@ -7,7 +7,11 @@ spell ids, and Forever gives addons neither (`docs/forever-api.md`). Structure, 
 come from the maintainer's Summoner and LegacySettings addons (`../summoner`, `../LegacySettings`).
 The earlier work on Forever's secret values is in `../weak_aura` (`PORTING.md`, `prototype/`).
 
-`docs/research-2026-11-26.md` is what Blizzard's source, the API declarations and Wowhead say about
+`docs/combat-log-technique.md` is the reference for the technique (combat log lines, widths,
+comparison cells), written to be reused by other addons. [docs/combat-log-alignment.md](docs/combat-log-alignment.md)
+is the contract shared with LegacyECDC (`../legacyECDC`) and LegacyIncomingCC (`../legacyIncommingCc`):
+the same file is in all three, and the filter, the fonts, the tolerance and how an expected line is
+built change in all three or not at all. `docs/research-2026-11-26.md` is what Blizzard's source, the API declarations and Wowhead say about
 seeing an enemy's interrupt. `docs/task.md` is the brief: what OmniBar does, what Forever allows, and the plan.
 
 ## Layout
@@ -19,6 +23,7 @@ seeing an enemy's interrupt. `docs/task.md` is the brief: what OmniBar does, wha
 | `Adapters/` | Wrappers around client APIs. Receive `api`, never read globals |
 | `Application/` | Orchestration of domain rules and adapters (use cases) |
 | `Presentation/` | Slash commands and UI |
+| `Composition/` | Wiring helpers the root calls (`Spells.lua`, `Minimap.lua`). Receive `api` and ports as parameters, read other parts from `ns` only when called; never read `_G` |
 | `LegacyInterrupts.lua` | Lifecycle, event routing and wiring. The only file that touches `_G` |
 | `Tests/**/*_test.lua` | Offline Lua 5.1 tests; each file returns a table of named test functions. `Tests/Support/fake_client.lua` is the shared fake client |
 | `Tools/dev.ps1` | Every dev task: `check`, `format`, `test`, `lines`, `package`, `link` |
@@ -57,8 +62,9 @@ Within each layer, one folder per feature: `<Layer>/<Feature>/<Module>.lua`. No 
 | `Tracking`: which interrupts are on cooldown, per source; lanes (D-18) | `Cooldowns.lua`, `Lanes.lua` (a fixed place per interrupt of a known enemy) | `Bars/LaneWatch.lua` (lanes follow target and focus; cast line widths go to them) | `Sealed/Client.lua` `PlayerName`, `ClassOf` | `Bar/Lane.lua` (dimmed icon, ring of comparison cells) |
 | `Bars`: the bar (T-002) | `Layout.lua` (icon grid, shown by zone) | `BarModel.lua` (`View` with the name rule, `Test`, and `Used`: the port a detection calls) | `Bars/Client.lua` (time, zone, icons, timers) | `Bar/Icon.lua`, `Bar/Bar.lua` (handle, drag, redraw at the next expiry) |
 | `Options`: the options panel (T-002), in the game's Settings window or its own window | — (edits through `Settings/Settings.lua`: `Option`, `Get`, `Set`, `SetTracked`) | — | — (`Bars/Client.lua` `SpellName`) | `Options/Widgets.lua` (check, slider with number box, choice, button), `Options/Options.lua` |
+| `Minimap`: the minimap button (D-25) | — | — | — | `Minimap/MinimapButton.lua`; wired in `Composition/Minimap.lua` |
 | `Feed`: the text feed under the bar (D-15) | `Lines.lua` (recent lines, expiry) | — (fed by `Sealed/LogFeed.lua`) | — | `Feed/FeedList.lua` |
-| `Sealed`: prototype of recognising an interrupt from a sealed spell id (`/li proto`, D-11) | `Runs.lua` (ids as lo..hi runs), `LogFilter.lua` (our combat log filter, D-13), `Candidates.lua` (expected lines and widths, D-16) | `Watch.lua` (finished casts of target, focus, hostile nameplates), `LogFeed.lua` (combat log lines, D-12), `LogSetup.lua` (the filter set up by itself, D-17; written at logout), `WidthWatch.lua` (candidates for the width match, D-16) | `Sealed/Client.lua` (secret-safe reads) | `Sealed/Cell.lua` (two bars, two clips), `Row.lua`, `WidthMatch.lua`, `LogLines.lua`, `Panel.lua`; `Setup/ReloadPrompt.lua` |
+| `Sealed`: prototype of recognising an interrupt from a sealed spell id (`/li proto`, D-11) | `Runs.lua` (ids as lo..hi runs), `LogFilter.lua` (our combat log filter, D-13), `Candidates.lua` (expected lines and widths, D-16) | `Watch.lua` (finished casts of target, focus, hostile nameplates), `LogFeed.lua` (combat log lines, D-12), `LogSetup.lua` (the filter set up by itself, D-17; written at logout), `WidthWatch.lua` (candidates for the width match, D-16), `Audit.lua` (`/li audit`, D-23) | `Sealed/Client.lua` (secret-safe reads) | `Sealed/Cell.lua` (two bars, two clips), `Row.lua`, `WidthMatch.lua`, `LogLines.lua`, `Panel.lua`; `Setup/ReloadPrompt.lua` |
 | `Probe`: `/li probe`, a recording of what the client reports (T-001) | `Describe.lua` (value to safe text), `Recorder.lua` (session, cap, counts) | `Events.lua` (what to listen to and keep), `Probe.lua` | `Calls.lua` (guarded calls), `Client.lua`, `Store.lua` (`LegacyInterruptsDB.probe`) | `Commands/Commands.lua` |
 
 Add a row per feature as it appears.
@@ -70,7 +76,7 @@ Add a row per feature as it appears.
 
 - Lua 5.1 syntax, formatted by StyLua, clean under Luacheck. `.luacheckrc` has no WoW globals on
   purpose: client access goes through the injected `api`.
-- Every Lua file under `Domain/`, `Adapters/`, `Application/`, `Presentation/` must be listed in the
+- Every Lua file under `Domain/`, `Adapters/`, `Application/`, `Presentation/`, `Composition/` must be listed in the
   TOC (`dev.ps1` enforces it). Every `.lua`, `.ps1` and `.py` file is at most 300 lines.
 - Version lives only in the TOC; code reads it with `C_AddOns.GetAddOnMetadata`.
 - **Secret values.** Anything the client says about another unit may be secret. Ask `issecretvalue`

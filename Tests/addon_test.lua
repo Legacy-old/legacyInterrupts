@@ -33,16 +33,22 @@ function tests.the_command_explains_itself_and_knows_the_version()
     local frame = ns.Start(api)
     frame:Fire("ADDON_LOADED", addonName)
     api.SlashCmdList.LEGACYINTERRUPTS("help")
+    local shown = #api.messages
+    api.SlashCmdList.LEGACYINTERRUPTS("help dev")
     api.SlashCmdList.LEGACYINTERRUPTS("  VERSION ")
     local lines = Fake.Lines(api)
     assert(lines[1]:find("^/li: open the options"))
-    assert(lines[2]:find("^/li test") and lines[5]:find("^/li probe"))
-    assert(lines[#lines] == "version 0.1.0")
+    assert(lines[2]:find("^/li test") and lines[5]:find("^/li check"))
+    for index = 1, shown do
+        assert(not lines[index]:find("probe") and not lines[index]:find("audit"), "testing commands are apart")
+    end
+    assert(lines[shown + 1]:find("^/li notes on") and lines[shown + 2]:find("^/li probe"))
+    assert(lines[#lines] == "version 0.1.0", "the fake client's metadata")
 end
 
 function tests.every_interrupt_id_maps_back()
     local ids = ns.Interrupts.Ids()
-    assert(#ids == 21)
+    assert(#ids == 22)
     for _, id in ipairs(ids) do
         assert(ns.Interrupts.ById(id).cooldown > 0)
     end

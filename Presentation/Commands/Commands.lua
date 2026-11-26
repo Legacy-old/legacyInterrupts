@@ -20,22 +20,33 @@ function Commands.New(deps, output)
         logSetup = deps.logSetup,
         feed = deps.feed,
         lanes = deps.lanes,
+        audit = deps.audit,
+        notes = deps.notes,
         settings = deps.settings,
         version = deps.version,
         output = output,
     }, Commands)
 end
 
-function Commands:Help()
+-- `dev`: the commands for testing the addon itself. They record to the saved variables (names of
+-- the players you target among it), so they are not in the list every player sees.
+function Commands:Help(dev)
+    if dev then
+        self.output("/li notes on, /li notes off: save each enemy cast line's width (read after /reload)")
+        self.output("/li probe, /li mark <note>: record what the client reports")
+        self.output("/li duel: open the prototype window and record; again to stop")
+        self.output("/li audit: list the spells whose names are as wide as an interrupt's (then /reload)")
+        self.output("/li proto: the sealed id prototype window; /li proto test: feed it an interrupt")
+        return
+    end
     self.output("/li: open the options; /li help: this list")
     self.output("/li test [casters]: put every interrupt on the bar; /li clear: empty it")
     self.output("/li lock, /li unlock (drag the handle), /li reset (position)")
     self.output("/li <setting> <value>, /li settings lists them")
-    self.output("/li probe, /li mark <note>: record what the client reports")
-    self.output("/li duel: open the prototype window and record; again to stop")
+    self.output("/li check: light your target's interrupt as a test of the bar")
     self.output("/li log on, /li log off: a combat log filter for enemy casts (needs /reload)")
-    self.output("/li proto: the sealed id prototype window; /li proto test: feed it an interrupt")
-    self.output("/li version")
+    self.output("/li fix: pick that filter again when the bar says it is not seeing casts (reloads)")
+    self.output("/li version; /li help dev: commands for testing the addon")
 end
 
 function Commands:Lock(locked)
@@ -90,6 +101,24 @@ function Commands:Handle(message)
         else
             self.logSetup:Report()
         end
+    elseif command == "check" then
+        local lane = self.lanes:Check()
+        if lane then
+            local what = lane.caster .. "'s " .. lane.interrupt.name
+            self.output(what .. " should now show on the bar, counting down. If it does not, tell the author.")
+        else
+            self.output("Target a player of a class with an interrupt first (not yourself), then /li check.")
+        end
+    elseif command == "fix" then
+        self.logSetup:Fix()
+    elseif command == "notes" then
+        local on = rest:lower() == "on"
+        self.notes(on)
+        self.output(on and "Width notes on: saved at the next /reload, with your target's name." or "Width notes off.")
+    elseif command == "help" then
+        self:Help(rest:lower() == "dev")
+    elseif command == "audit" then
+        self.audit:Run()
     elseif command == "duel" then
         self:Duel()
     elseif command == "proto" then

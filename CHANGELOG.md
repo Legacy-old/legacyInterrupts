@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.1.9 - 2026-11-26 (beta)
+
+- When another combat log filter is picked, the addon cannot see enemy casts. It now puts that right
+  by itself: at login it offers one reload that picks the "Interrupts" filter again, and `/li fix`
+  does the same at any time. Nothing is changed in the middle of a session.
+- LegacyInterrupts, LegacyECDC and LegacyIncomingCC share that filter and now handle it the same
+  way: one dialog for all of them, none adds a second filter or undoes another's.
+- A copy of the "Interrupts" filter made in the game's chat settings counts as the filter.
+- The warning under the bar is two short lines that fit, with a "Fix (reloads)" button.
+
+## 0.1.8 - 2026-11-26 (beta)
+
+From a review of the whole code. Nothing in how an interrupt is recognised has changed.
+
+- Fixed: "Show ready interrupts, dimmed" put eight icons of every class on the bar that could never
+  light. It now dims only the interrupts of your target and focus, as it says.
+- Fixed: a Lua error on every target change if the game hides the target's name.
+- Fixed: `/li log off` did nothing while another combat log filter was picked, and taking the
+  filter out could change which of your own filters was picked.
+- The addon no longer saves anything about the players you target unless asked: `/li notes on`
+  turns the width notes on. The commands for testing the addon are under `/li help dev`.
+- "Creatures only" now says that creatures are not recognised yet.
+
+## 0.1.7 - 2026-11-26 (beta)
+
+- Fixed: an interrupt used within half a second after any enemy finished a spell with a cast time
+  was not shown. That rule is for the text feed; the bar now gets every line.
+- Seen in game: a rogue's Kick lit its icon with the four-font match of 0.1.6.
+
+## 0.1.6 - 2026-11-26 (beta)
+
+- The line an interrupt is expected to write is now built from the game's own combat log wording,
+  the way the game builds it. The earlier copy was exact in one font and a pixel or two off in
+  the other three, which is why four fonts lit nothing. With the game's wording an icon is
+  matched in four fonts again; without it, in one as before. Not yet tried in game.
+- `/li log off` leaves the combat log filter in place while LegacyECDC or LegacyIncomingCC is
+  loaded: they use the same one.
+- A combat log filter is judged right or wrong by one rule in LegacyInterrupts, LegacyECDC and
+  LegacyIncomingCC. A filter built by a newer version of one of them is left alone; a filter whose
+  line colours were changed is now put right at the next reload.
+
+## 0.1.5 - 2026-11-26 (beta)
+
+- An icon is lit by the line's width in one font again, the way it was last seen working. With
+  four fonts an enemy's Counterspell did not light (one duel; why is not yet known). The four
+  widths are still measured and saved, to find out.
+- `/li check` lights your target's interrupt on the bar as a test, without needing an enemy cast.
+
+## 0.1.4 - 2026-11-26 (beta)
+
+- A minimap button: options, lock or unlock the bar, sample icons, and a tooltip that says whether
+  the combat log filter is ready.
+- A line is now matched in four fonts. With two, Execute could still light Pummel's icon and
+  Shield Slam could light Shield Bash's.
+
+## 0.1.3 - 2026-11-26 (beta)
+
+- Fixed: an interrupt's icon could light for a different spell (Feral Charge when a druid changed
+  form). A line now has to match far more exactly, and in two different fonts at once.
+- Fixed: Feral Charge was looked for under the wrong name and could not be recognised.
+- `/li audit` lists the spells whose names are as wide as an interrupt's.
+
+## 0.1.2 - 2026-11-26 (beta)
+
+- An icon that is counting down stays when you change target, until its cooldown is over.
+
+## 0.1.1 - 2026-11-26 (beta)
+
+- Fixed: nothing showed for players whose own combat log filters were set up differently (for
+  example without brackets around names). The addon's filter now has its own fixed text settings,
+  and puts them back, with one reload, if they are changed or come from an older version.
+- A warlock's Spell Lock is recognised while their felhunter is in sight (it is the pet that casts).
+- A missed or resisted interrupt shows too: the game writes its "cast" line either way.
+
 ## 0.1.0 - 2026-11-26 (beta)
 
 - The bar: icons with a cooldown swipe, moved by a handle (`/li unlock`), with settings for size,

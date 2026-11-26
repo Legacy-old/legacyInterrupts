@@ -18,6 +18,7 @@ function Bar.New(api, deps)
         client = deps.client,
         settings = deps.settings,
         onRefresh = deps.onRefresh,
+        fonts = deps.fonts or 1,
         icons = {},
         lanes = {},
         laneIcons = {},
@@ -95,21 +96,32 @@ function Bar:SetLanes(lanes, tolerance)
     for _, lane in ipairs(lanes) do
         keep[lane.key] = true
     end
-    for key, icon in pairs(self.laneIcons) do
-        if not keep[key] then
-            icon:Hide()
-            table.insert(self.spareLanes, icon)
-            self.laneIcons[key] = nil
+    -- A lane whose enemy is no longer targeted or focused stays while a cooldown may still be
+    -- running on it (D-22): it "lingers" after the wanted lanes, gets no further lines, and goes
+    -- when its last place has run out.
+    local now, shown = self.client:Now(), {}
+    for _, lane in ipairs(lanes) do
+        shown[#shown + 1] = lane
+    end
+    for _, old in ipairs(self.lanes) do
+        if not keep[old.key] then
+            if self.laneIcons[old.key]:Expire(now) then
+                shown[#shown + 1] = { key = old.key, lingering = true }
+                self.lanesRunning = true
+            else
+                self:FreeLane(old.key)
+            end
         end
     end
     for _, lane in ipairs(lanes) do
         local icon = self.laneIcons[lane.key]
         if not icon then
-            icon = table.remove(self.spareLanes) or ns.BarLane.New(self.api, self.frame, Settings.UNUSED_ALPHA)
+            icon = table.remove(self.spareLanes)
+                or ns.BarLane.New(self.api, self.frame, Settings.UNUSED_ALPHA, self.fonts)
             icon:Assign({
                 texture = self.client:Texture(lane.interrupt.ids[1]),
                 duration = lane.interrupt.cooldown,
-                widths = lane.widths,
+                signatures = lane.signatures,
                 tolerance = tolerance,
                 name = lane.label,
             })
@@ -118,24 +130,44 @@ function Bar:SetLanes(lanes, tolerance)
             icon:SetName(lane.label)
         end
     end
-    self.lanes = lanes
+    self.lanes = shown
     self:Refresh()
 end
 
--- An enemy cast line: its width goes to every lane, and the client lights the one it belongs to.
-function Bar:FeedLanes(width, at)
+function Bar:FreeLane(key)
+    local icon = self.laneIcons[key]
+    icon:Hide()
+    table.insert(self.spareLanes, icon)
+    self.laneIcons[key] = nil
+end
+
+-- An enemy cast line: its width goes to every wanted lane, and the client lights the one it belongs
+-- to. A lingering lane is left as it is, so nothing can push its running icon out.
+function Bar:FeedLanes(widths, at)
     for _, lane in ipairs(self.lanes) do
-        self.laneIcons[lane.key]:Feed(width, at)
+        if not lane.lingering then
+            self.laneIcons[lane.key]:Feed(widths, at)
+            self.lanesRunning = true
+        end
     end
-    self.lanesRunning = #self.lanes > 0
 end
 
 function Bar:ExpireLanes()
-    local now, running = self.client:Now(), false
-    for _, icon in pairs(self.laneIcons) do
-        running = icon:Expire(now) or running
+    local now, running, gone = self.client:Now(), false, false
+    for index = #self.lanes, 1, -1 do
+        local lane = self.lanes[index]
+        if self.laneIcons[lane.key]:Expire(now) then
+            running = true
+        elseif lane.lingering then
+            self:FreeLane(lane.key)
+            table.remove(self.lanes, index)
+            gone = true
+        end
     end
     self.lanesRunning = running
+    if gone then
+        self:Refresh()
+    end
 end
 
 function Bar:IconAt(index)
@@ -163,8 +195,9 @@ function Bar:Refresh()
     local firstRow = (HANDLE_HEIGHT / 2 + GAP + settings.size / 2) * direction
     for index = 1, laneCount do
         local position = positions[index]
-        local dim = settings.showUnused and Settings.UNUSED_ALPHA or 0
-        self.laneIcons[self.lanes[index].key]:Place(position.x, position.y + firstRow, settings.size, dim)
+        local lane = self.lanes[index]
+        local dim = settings.showUnused and not lane.lingering and Settings.UNUSED_ALPHA or 0
+        self.laneIcons[lane.key]:Place(position.x, position.y + firstRow, settings.size, dim)
     end
     if not view.visible then
         for _, icon in pairs(self.laneIcons) do

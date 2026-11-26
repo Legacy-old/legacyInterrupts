@@ -36,7 +36,7 @@ function tests.the_window_is_built_on_first_use()
     assert(not ns.prototype:IsOpen())
     slash("proto")
     assert(ns.prototype:IsOpen() and #api.frames > before + 300)
-    assert(#row(1).cells == 13, "thirteen runs of ids for the eight interrupts")
+    assert(#row(1).cells == 14, "fourteen runs of ids for the eight interrupts")
     slash("proto")
     assert(not ns.prototype:IsOpen())
 end

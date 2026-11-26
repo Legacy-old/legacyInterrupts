@@ -58,8 +58,8 @@ function BarModel:Clear()
     self.cooldowns:Clear()
 end
 
--- { visible, icons, nextExpiry }. An icon is a running entry (interrupt, source, startedAt, duration)
--- or, with "show unused", a placeholder holding only its interrupt; `name` is what to print on it.
+-- { visible, icons, nextExpiry }. An icon is a running entry (interrupt, source, startedAt, duration);
+-- `name` is what to print on it.
 function BarModel:View()
     local settings = self.settings()
     local now = self.client:Now()
@@ -69,23 +69,9 @@ function BarModel:View()
             active[#active + 1] = entry
         end
     end
+    -- "Show unused" adds nothing here: the dimmed icons are the lanes of the target and focus
+    -- (Presentation/Bar/Bar.lua). A placeholder per catalog interrupt could never light.
     local icons = active
-    if settings.showUnused then
-        local running = {}
-        for _, entry in ipairs(active) do
-            local key = entry.interrupt.key
-            running[key] = running[key] or {}
-            table.insert(running[key], entry)
-        end
-        icons = {}
-        for _, interrupt in ipairs(self.catalog) do
-            if Settings.IsTracked(settings, interrupt.key) then
-                for _, entry in ipairs(running[interrupt.key] or { { interrupt = interrupt } }) do
-                    icons[#icons + 1] = entry
-                end
-            end
-        end
-    end
     while #icons > Layout.MAX_ICONS do
         table.remove(icons)
     end

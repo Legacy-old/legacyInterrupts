@@ -6,18 +6,26 @@ local _, ns = ...
 local Lanes = {}
 ns.Lanes = Lanes
 
--- units: { { name, class } ... } in order of importance; class is the class token, or nil when the
--- client hides it (then every interrupt gets a lane). wanted(interrupt) leaves interrupts out.
+-- units: { { name, class, pet } ... } in order of importance. class is the class token, or nil when
+-- the client hides it (then every interrupt gets a lane); pet is the name of the unit's pet, if it
+-- has one. wanted(interrupt) leaves interrupts out.
 function Lanes.Build(units, catalog, wanted)
     local lanes, seen = {}, {}
     for _, unit in ipairs(units) do
         if not seen[unit.name] then
             seen[unit.name] = true
             for _, interrupt in ipairs(catalog) do
-                if (not unit.class or interrupt.class == unit.class) and wanted(interrupt) then
+                -- A pet's interrupt needs the pet's name: the combat log names the pet, not the owner.
+                -- Without a pet in sight there is no name to expect, so no lane.
+                local caster = unit.name
+                if interrupt.pet then
+                    caster = unit.pet
+                end
+                if caster and (not unit.class or interrupt.class == unit.class) and wanted(interrupt) then
                     lanes[#lanes + 1] = {
                         key = unit.name .. "\0" .. interrupt.key,
                         source = unit.name,
+                        caster = caster,
                         interrupt = interrupt,
                     }
                 end

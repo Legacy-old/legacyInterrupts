@@ -40,29 +40,43 @@ end
 
 local tests = {}
 
+-- As the probe measures in tests: the same six units a character in both fonts.
+local function measure(text)
+    return { #text * 6, #text * 6 }
+end
+
 function tests.candidates_are_every_interrupt_with_and_without_a_destination()
     local catalog = { ns.Interrupts.ById(1766), ns.Interrupts.ById(2139) }
     local list, clashes = ns.Candidates.Build({ "Apolo Wiz" }, catalog, function(interrupt)
-        return interrupt.name
-    end, function(text)
-        return #text * 6
-    end)
+        return { interrupt.name }
+    end, measure)
     assert(#list == 4 and clashes == 0)
-    assert(list[1].text == "[Apolo Wiz] cast Kick [You]." and list[1].width == width("Apolo Wiz", "Kick", 1))
+    assert(list[1].text == "[Apolo Wiz] cast Kick [You]." and list[1].widths[1] == width("Apolo Wiz", "Kick", 1))
     assert(list[2].text == "[Apolo Wiz] cast Kick." and list[2].interrupt.key == "kick")
     assert(list[3].text == "[Apolo Wiz] cast Counterspell [You]." and list[3].source == "Apolo Wiz")
 end
 
-function tests.two_interrupts_of_one_width_are_counted_as_alike()
+function tests.two_interrupts_of_one_signature_are_counted_as_alike()
     local catalog = { ns.Interrupts.ById(1766), ns.Interrupts.ById(6552) }
-    local list, clashes = ns.Candidates.Build({ "A" }, catalog, function(interrupt)
-        return interrupt.name
-    end, function()
-        return 100
+    local names = function(interrupt)
+        return { interrupt.name }
+    end
+    local list, clashes = ns.Candidates.Build({ "A" }, catalog, names, function()
+        return { 100, 200 }
     end)
     assert(clashes == 4 and list[1].clash == true)
-    local _, none = ns.Candidates.Build({}, catalog, tostring, tostring)
+    local _, none = ns.Candidates.Build({}, catalog, names, measure)
     assert(none == 0)
+end
+
+function tests.a_signature_matches_only_when_every_font_does()
+    local Candidates = ns.Candidates
+    assert(Candidates.Alike({ 100, 200 }, { 100.2, 199.9 }, 0.25))
+    assert(not Candidates.Alike({ 100, 200 }, { 100.2, 203 }, 0.25), "as wide in one typeface, not in the other")
+    assert(not Candidates.Alike({ 100 }, { 100, 200 }, 0.25))
+    local ranges = Candidates.Ranges({ 100, 200 }, 0.25)
+    assert(ranges[1][1] == 99.75 and ranges[2][2] == 200.25)
+    assert(Candidates.TOLERANCE == 0.25)
 end
 
 function tests.opening_the_window_builds_candidates_for_the_target()
@@ -72,9 +86,9 @@ function tests.opening_the_window_builds_candidates_for_the_target()
     assert(candidates == "16" and tonumber(alike) > 0, "at six units a character some names are equally wide")
     local match = ns.prototype.log.lines[1].match
     local expected = width("Apolo Wiz", "Counterspell", 1)
-    local item = cellFor(match, expected - 1.5)
+    local item = cellFor(match, expected - 0.25)
     assert(item, "a cell answers to that line's width")
-    assert(item.cell.b.calls.SetMinMaxValues[1] == expected + 1.5 and item.duration == 30)
+    assert(item.cell.b.calls.SetMinMaxValues[1] == expected + 0.25 and item.duration == 30)
     assert(match.cells[17].duration == nil and match.cells[17].cell.a.calls.SetMinMaxValues[2] == -2)
 end
 
@@ -102,7 +116,8 @@ function tests.a_new_target_gives_new_candidates_and_none_gives_none()
     frame:Fire("PLAYER_TARGET_CHANGED")
     local match = ns.prototype.log.lines[1].match
     assert(
-        cellFor(match, width("Bo", "Kick", 2) - 1.5) and not cellFor(match, width("Apolo Wiz", "Counterspell", 1) - 1.5)
+        cellFor(match, width("Bo", "Kick", 2) - 0.25)
+            and not cellFor(match, width("Apolo Wiz", "Counterspell", 1) - 0.25)
     )
     function api.UnitIsPlayer()
         return false

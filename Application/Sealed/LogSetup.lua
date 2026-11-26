@@ -5,13 +5,22 @@ local _, ns = ...
 -- table is edited at logout (a /reload counts) and the game picks it up by itself.
 -- The first time the addon runs it sets this up without being asked and offers the one reload it
 -- takes (D-17). `/li log off` takes the filter out and stops that; `/li log on` brings it back.
--- Ports: client (LogFilters, LogMasks), state (a saved table: pending, previous, optedOut, failed),
--- output(text), askReload(text) (offers a reload; the owner may say later).
+-- The filter is shared with LegacyECDC and LegacyIncomingCC: while one of them is loaded it is never
+-- taken out.
+-- When the player has picked another filter, all three are blind (the game uses one filter). The
+-- filter is then picked again at the next reload; one of the addons offers that reload at login, and
+-- `Fix` (a button, `/li fix`) does it at once. Never during a session: applying a filter from an addon
+-- breaks the game's combat log until a reload.
+-- Ports: client (LogFilters, LogMasks, AddonLoaded), state (a saved table: pending, previous, optedOut, failed),
+-- output(text), askReload(text) (offers a reload; the owner may say later), reload() (reloads the
+-- interface; false when it cannot).
 local LogSetup = {}
 LogSetup.__index = LogSetup
 ns.SealedLogSetup = LogSetup
 
 local LogFilter = ns.LogFilter
+local SELF = "LegacyInterrupts"
+local SHARERS = { "LegacyECDC", "LegacyIncomingCC" }
 
 function LogSetup.New(deps)
     return setmetatable({
@@ -19,6 +28,7 @@ function LogSetup.New(deps)
         state = deps.state,
         output = deps.output,
         askReload = deps.askReload,
+        reload = deps.reload,
     }, LogSetup)
 end
 
@@ -42,9 +52,52 @@ function LogSetup:Health()
     return LogFilter.IsCurrent(saved) and "ok" or "other"
 end
 
+-- The other addons that use the same filter (docs/combat-log-alignment.md): the first one running.
+function LogSetup:Sharer()
+    for _, name in ipairs(SHARERS) do
+        if self.client:AddonLoaded(name) then
+            return name
+        end
+    end
+    return nil
+end
+
+-- Whether this addon is the one to speak for all that are loaded: the first by name. The same rule
+-- in each of them, so that the player gets one dialog, not three.
+function LogSetup:Leads()
+    for _, name in ipairs(SHARERS) do
+        if name < SELF and self.client:AddonLoaded(name) then
+            return false
+        end
+    end
+    return true
+end
+
+-- Picks the filter again, now: marks it to be picked and reloads (the game applies the saved table
+-- as its combat log loads). Asking for this ends an earlier `log off`. Returns false when the
+-- interface could not be reloaded from here; the player then types /reload.
+function LogSetup:Fix()
+    self.state.pending, self.state.optedOut = "on", nil
+    if self.reload and self.reload() then
+        return true
+    end
+    self.output("Type /reload to pick the 'Interrupts' combat log filter again.")
+    return false
+end
+
 function LogSetup:Want(wanted)
     self.state.optedOut = wanted == "off" or nil
-    if wanted == self:Status() then
+    local sharer = wanted == "off" and self:Sharer()
+    if sharer then
+        self.state.pending = nil
+        self.output("This addon no longer sets the combat log filter up.")
+        self.output("The 'Interrupts' combat log filter stays: " .. sharer .. " uses it too.")
+        return
+    end
+    -- "Already off" only when the filter is not installed: installed but not picked still has to go.
+    local already = wanted == "on" and self:Status() == "on"
+        or wanted == "off" and not LogFilter.Find(self.client:LogFilters())
+    if already then
         self.state.pending = nil
         self.output("The combat log filter is already " .. wanted .. ".")
         return
@@ -76,7 +129,14 @@ function LogSetup:AtLogout()
             state.failed = previous
         end
     elseif state.pending == "off" then
-        LogFilter.Remove(saved, state.previous)
+        -- The player's own pick stays theirs: only when ours is the one in use does the filter
+        -- from before it come back. (Decided here; LogFilter.Remove is shared with two addons.)
+        local keep = state.previous
+        if type(saved) == "table" and not LogFilter.IsCurrent(saved) then
+            local picked = type(saved.filters) == "table" and saved.filters[saved.currentFilter]
+            keep = type(picked) == "table" and picked.name or keep
+        end
+        LogFilter.Remove(saved, keep)
         state.previous, state.failed = nil, nil
     else
         LogFilter.Refresh(saved, self.client:LogMasks()) -- our own filter, from an older version
@@ -97,12 +157,27 @@ function LogSetup:AtLogin()
         state.failed = nil
     end
     local saved = self.client:LogFilters()
+    if not state.optedOut and type(saved) == "table" and not LogFilter.Sound(saved) then
+        -- An older version, or its settings were changed: it is rebuilt at logout by itself.
+        self.askReload(
+            "LegacyInterrupts needs to put its combat log filter right (it was changed, or the addon was updated).\n"
+                .. "It takes one reload."
+        )
+        return
+    end
     if state.optedOut or type(saved) ~= "table" or self:Status() == "on" then
         return
     end
     if LogFilter.Find(saved) then
-        self.output("The combat log is on another filter, so enemy instants are not listed.")
-        self.output("Click Interrupts at the top of the Combat Log chat tab. /li log off stops this notice.")
+        -- Installed, but another filter is picked: ours is picked again at the next reload or
+        -- logout, whichever of the three addons gets there. One of them says so.
+        state.pending = "on"
+        if self:Leads() then
+            self.askReload(
+                "The combat log is on another filter, so enemy spell casts are not seen.\n"
+                    .. "A reload picks the 'Interrupts' filter again. (/li log off stops this.)"
+            )
+        end
         return
     end
     state.pending = "on"

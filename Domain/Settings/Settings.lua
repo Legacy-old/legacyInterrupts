@@ -17,6 +17,7 @@ Settings.DEFAULTS = {
     world = true,
     battleground = true,
     feedText = false,
+    minimap = true,
     feedRows = 5,
     feedSeconds = 30,
 }
@@ -24,8 +25,21 @@ Settings.DEFAULTS = {
 Settings.UNUSED_ALPHA = 0.45
 
 -- The words of `/li <word> <value>`, in the order `/li settings` lists them.
-Settings.ORDER =
-    { "size", "columns", "padding", "grow", "names", "unused", "world", "bg", "track", "feed", "feedrows", "feedtime" }
+Settings.ORDER = {
+    "size",
+    "columns",
+    "padding",
+    "grow",
+    "names",
+    "unused",
+    "world",
+    "bg",
+    "track",
+    "feed",
+    "feedrows",
+    "feedtime",
+    "minimap",
+}
 
 -- A number has min and max, a switch has on and off words, a choice has its list.
 local OPTIONS = {
@@ -50,11 +64,16 @@ local OPTIONS = {
         key = "track",
         choices = { "both", "players", "npcs" },
         label = "Whose interrupts",
-        choiceLabels = { both = "Players and creatures", players = "Players only", npcs = "Creatures only" },
+        choiceLabels = {
+            both = "Players and creatures",
+            players = "Players only",
+            npcs = "Creatures only (not recognised yet)",
+        },
     },
     feed = { key = "feedText", on = "on", off = "off", label = "Also list enemy instants as text under the bar" },
     feedrows = { key = "feedRows", min = 1, max = 10, label = "Rows of text" },
     feedtime = { key = "feedSeconds", min = 5, max = 120, label = "Seconds a row stays" },
+    minimap = { key = "minimap", on = "on", off = "off", label = "Minimap button" },
     locked = { key = "locked", on = "on", off = "off", label = "Lock the bar (hides the handle)" },
 }
 

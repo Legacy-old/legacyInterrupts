@@ -71,6 +71,15 @@ a battleground. `/li test 2` shows two icons per interrupt, each with its name. 
 panel; each control changes the bar at once; unticking an interrupt removes it from the bar; the
 panel fits its page (560 by 560) and works with a controller.
 
+## The minimap button (D-25)
+
+The same calls as LegacySummoner's button (in game there since its 0.5.0): a `Button` parented to
+`Minimap`, textures `Interface\Minimap\MiniMap-TrackingBorder`, `UI-Minimap-Background`,
+`UI-Minimap-ZoomButton-Highlight`, `GetCursorPosition`, `GameTooltip`, plus `IsShiftKeyDown`. The
+icon is the first interrupt's (`C_Spell.GetSpellTexture(1766)`). In-game checks open for this
+addon: the button shows with the Kick icon; the three clicks; the tooltip's two status lines;
+dragging and the place after `/reload`; a square minimap puts it off the edge, as there.
+
 ## The text feed (D-15)
 
 Rows are `FontString`s on a frame parented to the bar''s handle; the line goes to `SetText` as it
@@ -295,3 +304,82 @@ casts; frame cost when switching targets often (lane icons are reused, never fre
   the real line within 1.5, on the bar as in the window. One enemy, one spell, the "[You]" form.
   Not yet seen: the form without a destination, other classes, the icon leaving at 0, a wrong
   icon from another instant, a battleground.
+
+- 2026-11-26, owner, a tester's screenshot of the Combat Log tab on our filter: lines read "Shaafenn
+  cast Spell Lock You." and "Shaafenn Spell Lock Missed You. (Missed)", in our cast and missed
+  colours but **without brackets**. Our filter was built on a copy of the tester's own filter, whose
+  text settings (`braces` off) it inherited, so no candidate could match there. Also seen: the
+  caster of Spell Lock is the pet (Shaafenn), and a use that misses writes a cast line and then a
+  missed line. Fixed in 0.1.1 (D-21): fixed settings, pet lanes. The miss wording
+  ("<source> <spell> Missed <dest>. (Missed)") is noted, not used.
+
+- 2026-11-26 02:29, owner, saved `widthLog`: with the extra space our copy of "[opponent] cast
+  Counterspell [You]." measures 183.22 against the real 183.2188, and 154.57 without the
+  destination. The copy is exact, so " [You]" with its space is 28.65 wide in this font.
+- 2026-11-26, a tester's report (no numbers): "Feral Charge popped when a druid went swim form."
+  The drill (D-23) found three weaknesses that allow a wrong icon, without proving which line did
+  it: the tolerance was still 1.5 around a copy exact to 0.005; one font only; and Feral Charge was
+  expected only as "Feral Charge (Bear)" (id 16979), while Forever's talent 1238122 is named "Feral
+  Charge" (ForeverAuras `SpellNameData.lua:1355`), so a real Feral Charge could not match at all.
+  An earlier screenshot fits the first: a 15 s interrupt's cell lit for a Counterspell line, and
+  "Feral Charge (Bear)." and "Counterspell [You]." are then within 1.5 of each other. Changed in
+  0.1.3. In-game checks open: Q-09, Q-10.
+
+- 2026-11-26 11:08, owner, `/li audit` on 0.1.3 (two fonts, tolerance 0.25), saved list: 17,285
+  distinct spell names in the id ranges asked. As wide as an interrupt's name: 1,770 in the first
+  font, 110 in both. So `Fonts\ARIALN.TTF` loads and measures differently from the default font.
+  Per name, both fonts: Shield Bash 11, Feral Charge 15, Silence 13, Kick 8, Pummel 19,
+  Counterspell 10, Feral Charge (Bear) 2, Spell Lock 21, Earth Shock 11. Most are creature spells
+  and items. Castable by the interrupt's own class: **Execute = Pummel** and **Shield Slam = Shield
+  Bash** (both "same", so whenever they have the same destination); Savage Roar = Feral Charge if
+  druids have it here. "Aquatic Form" is not in Feral Charge's list, in either font count that was
+  kept (the one-font list is cut at 40 names), so what lit the tester's icon stays unproven.
+
+- 2026-11-26 11:13, owner, `/li audit` on 0.1.4 (four fonts, tolerance 0.25), saved list: the same
+  17,285 names. As wide as an interrupt's name using the first 1, 2, 3, 4 fonts: **1,770, 110, 3,
+  0**. All four fonts load (`Fonts\ARIALN.TTF`, `MORPHEUS.TTF`, `SKURRI.TTF` beside the default) and
+  measure independently enough that each removes most of what the others leave. No spell name in
+  the ranges asked has a line as wide as any interrupt's line in all four, for the three ways
+  compared (same destination, with / without "[You]"). Not covered by this: a destination that is
+  another player's name, names outside the id ranges, and whether the nested cells light in a
+  fight (Q-10).- 2026-11-26 13:25, owner, duel against a mage on 0.1.4 (four fonts), saved `widthLog`: nine cast
+  lines with plain widths in all four fonts over 33 seconds, none a Counterspell line (none is
+  183.22 or 154.57 wide in the first font). Read by their order they are Blink, Cone of Cold,
+  Frost Nova, an unknown, Frostbolt [You], Arcane Power, Arcane Explosion, Blink, Will of the
+  Forsaken (ASSUMED from the widths and the owner's screenshot). The owner then reloaded and
+  duelled again; in that duel "[Apolo Wiz] cast Counterspell [You]." is in the combat log and no
+  icon lit. Nothing of that duel was saved, so the cause is UNKNOWN (Q-10). Two lines of that log
+  are 177.89 / 269.17 wide in fonts one and two and differ in three and four (325.13 / 282.49 and
+  316.47 / 279.16): the further fonts do tell lines apart that the first two do not.
+- 2026-11-26, from LegacyECDC (`../legacyECDC/docs/forever-api.md`, same client and owner; build
+  not recorded there): its saved widths of a second duel, read beside the `widthLog` above, show
+  **our hand-cut copy exact in the first font and off in the other three**, for both forms. Real
+  minus ours, fonts 1 to 4: Blink, Frost Nova, Cone of Cold (no destination) and Counterspell
+  [You] 0.000 / +1.333 / +0.666 / -0.666; Arcane Power 0.000 / +0.666 / +0.666 / -0.666. Steps
+  of 0.666 are whole screen pixels at that UI scale. This is why the Counterspell above did not
+  light with four fonts. The "one extra space" of the first font was rounding, not a space the
+  game writes.
+  - LegacyECDC 0.1.5 builds its copies from the client's format strings (`TEXT_MODE_A_STRING_2`,
+    `_SOURCE_UNIT`, `_DEST_UNIT`, `_SPELL`, `_ACTION`, `_BRACE_UNIT`, `ACTION_SPELL_CAST_SUCCESS`,
+    `UNIT_YOU_DEST`) and its icons then lit in a duel, matched in four fonts (owner's
+    screenshot). So Forever has those strings and builds its cast lines from them.
+  - This addon builds its copies the same way since D-27. **Not yet seen in game here**: whether
+    a lane lights with four fonts (`/li check` for the cells, a duel for the copy), and a pet's
+    line. `widthLog` now also holds `strings` (the client's strings as read, or "none") and
+    `sample` (the first lane's copies with their markup). How to read it:
+    `combat-log-alignment.md`, section 8.
+- 2026-11-26 14:17, owner, duel against a rogue. Before the reload (the tree as loaded at 13:51,
+  copies already built from the client's strings): "[Jedi Mind] cast Sprint." and "[Jedi Mind]
+  cast Kick [You]." are in the combat log, no icon lit, and `widthLog` holds ONE line (115.93 /
+  177.89 / 203.87 / 181.89, neither of ours: 135.25 and 106.60 in the first font; Sprint by its
+  length, ASSUMED). The Kick line never reached the lanes. The only place a cast line is dropped
+  before them is the 0.5 s window after a watched unit's cast event (`LogFeed`): ASSUMED cause,
+  the event itself was not recorded. The lanes now get every line (0.1.7).
+  `widthLog.strings` as read from the client: format "%1$s %3$s %2$s %4$s %5$s. %6$s", source and
+  dest "%s|Hunit:%s:%s|h%s|h", spell "|Hspell:%s:%s:%s|h%s|h", action "|Haction:%s|h%s|h",
+  braceUnit "|c%s[|r%s|c%s]|r", cast "cast", you "You". GAME.
+- 2026-11-26 14:18, owner, after `/reload` with 0.1.6 (four fonts, copies from the client's
+  strings), screenshot: the rogue's Kick icon is on the bar with a countdown ("5") and the name
+  cut to the icon ("Jedi M..."). GAME: the nested four-link cells light, the Cooldown and the name
+  show inside them, and the copy built from the client's strings matches a real "cast Kick [You]"
+  line in all four fonts. Not saved: the widths of that line (no reload after it).

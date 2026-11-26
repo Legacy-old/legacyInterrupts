@@ -47,6 +47,7 @@ function tests.the_filter_passes_enemy_casts_and_colours_by_event()
     local ours = table_.filters[3]
     assert(ours.name == "Interrupts" and ours.settings.hideBuffs == true, "built on a copy of theirs")
     assert(ours.settings.timestamp == false, "the bar shows the age itself")
+    assert(ours.settings.braces == true and ours.settings.unitColoring == true and ours.settings.spellBraces == false)
     local first, second = ours.filters[1], ours.filters[2]
     assert(first.sourceFlags[32078] == true and first.sourceFlags[32334] == true and first.destFlags == nil)
     assert(first.eventList.SPELL_CAST_SUCCESS == true and first.eventList.SPELL_INTERRUPT == true)
@@ -56,6 +57,34 @@ function tests.the_filter_passes_enemy_casts_and_colours_by_event()
     local cast = ours.colors.eventColoring.SPELL_CAST_SUCCESS
     assert(cast.r == 1 and math.abs(cast.g - 128 / 255) < 1e-9 and cast.b == 0 and cast.a == 1)
     assert(ours.colors.eventColoring.SPELL_MISSED_RESIST.g == 1 and ours.colors.eventColoring.SPELL_DAMAGE == nil)
+end
+
+function tests.the_text_settings_never_come_from_the_players_filter()
+    local table_ = saved()
+    for _, filter in ipairs(table_.filters) do
+        filter.settings = { braces = false, timestamp = true, fullText = true, unitColoring = false }
+    end
+    LogFilter.Install(table_, MASKS)
+    local settings = table_.filters[3].settings
+    for key, value in pairs(LogFilter.SETTINGS) do
+        assert(settings[key] == value, key)
+    end
+    assert(table_.filters[1].settings.braces == false, "theirs stay theirs")
+end
+
+function tests.a_changed_filter_is_not_sound_and_is_rebuilt()
+    local table_ = saved()
+    assert(LogFilter.Sound(table_) == true, "not installed: nothing to repair")
+    LogFilter.Install(table_, MASKS)
+    assert(LogFilter.Sound(table_) == true and LogFilter.Refresh(table_, MASKS) == false)
+    table_.filters[3].settings.braces = false
+    assert(LogFilter.Sound(table_) == false)
+    assert(LogFilter.Refresh(table_, MASKS) == true and table_.filters[3].settings.braces == true)
+    table_.filters[3].filters[1].eventList.SPELL_CAST_SUCCESS = false
+    assert(LogFilter.Sound(table_) == false)
+    table_.filters[3].filters[1].eventList.SPELL_CAST_SUCCESS = true
+    table_.filters[3].legacyInterruptsVersion = 3
+    assert(LogFilter.Sound(table_) == false, "an older version")
 end
 
 function tests.a_second_install_rebuilds_in_place()

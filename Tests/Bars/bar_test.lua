@@ -71,17 +71,15 @@ function tests.an_old_timer_does_not_redraw_a_newer_bar()
     assert(#api.timers == count, "the stale timer did nothing")
 end
 
-function tests.show_unused_keeps_dimmed_placeholders()
+function tests.show_unused_adds_no_icon_of_its_own()
     local api, _, slash = load()
     slash("unused on")
-    local icons = shownIcons(api)
-    assert(#icons == 8)
-    assert(icons[1].frame.calls.SetAlpha[1] == 0.45 and icons[1].cooldown.calls.Clear)
+    assert(#shownIcons(api) == 0, "the dimmed icons are the target's lanes, not one per interrupt")
     ns.model:Used(ns.Interrupts.ById(2139), "Frosty")
     ns.bar:Refresh()
-    icons = shownIcons(api)
-    assert(#icons == 8 and icons[4].frame.calls.SetAlpha[1] == 1)
-    assert(icons[4].cooldown.calls.SetCooldown[2] == 30)
+    local icons = shownIcons(api)
+    assert(#icons == 1 and icons[1].frame.calls.SetAlpha[1] == 1)
+    assert(icons[1].cooldown.calls.SetCooldown[2] == 30)
 end
 
 function tests.names_columns_size_and_direction_follow_the_settings()
@@ -99,7 +97,7 @@ function tests.names_columns_size_and_direction_follow_the_settings()
     local lines = Fake.Lines(api)
     assert(
         lines[#lines]
-            == "size 20, columns 4, padding 2, grow down, names off, unused off, world on, bg on, track both, feed off, feedrows 5, feedtime 30"
+            == "size 20, columns 4, padding 2, grow down, names off, unused off, world on, bg on, track both, feed off, feedrows 5, feedtime 30, minimap on"
     )
     assert(api.LegacyInterruptsDB.settings.columns == 4)
 end

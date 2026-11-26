@@ -50,7 +50,7 @@ end
 function tests.lines_read_back_as_commands()
     local lines = Settings.Lines(Settings.Normalize(nil))
     local expected = "size 40, columns 8, padding 2, grow up, names on, unused off, world on, bg on, track both"
-        .. ", feed off, feedrows 5, feedtime 30"
+        .. ", feed off, feedrows 5, feedtime 30, minimap on"
     assert(table.concat(lines, ", ") == expected)
 end
 

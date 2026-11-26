@@ -73,15 +73,24 @@ function LogFeed:OnEvent(_, message, r, g, b, order)
         kind = colour and ns.LogFilter.KindOf(colour) or nil, -- known only under our own filter (D-13)
         at = now,
     }
+    if self.measure then
+        -- The line's width as the client gives it (D-16): carried along, never looked at.
+        entry.widths, entry.widthKind = self.measure(message)
+        entry.width = entry.widths and entry.widths[1] -- for the readout in the prototype window
+    end
     if entry.kind == "cast" and self.lastCastAt and now - self.lastCastAt <= WINDOW then
+        -- Probably the line of the cast just seen, so not for a list of instants. But the cast may
+        -- have been another unit's: a display that tells lines apart by itself (the bar's lanes,
+        -- by width) still gets it. A Kick right after someone's hard cast was lost here (2026-11-26).
+        for _, display in ipairs(open) do
+            if display.takesEveryLine then
+                display:PushLine(entry)
+            end
+        end
         return
     end
     self.count = self.count + 1
     entry.number = self.count
-    if self.measure then
-        -- The line's width as the client gives it (D-16): carried along, never looked at.
-        entry.width, entry.widthKind = self.measure(message)
-    end
     table.insert(self.recent, 1, entry)
     self.recent[KEPT + 1] = nil
     for _, display in ipairs(open) do

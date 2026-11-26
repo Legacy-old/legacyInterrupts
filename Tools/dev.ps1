@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Name = 'LegacyInterrupts' # addon folder, TOC, zip and AddOns link
-$SourceDirs = @('Domain', 'Adapters', 'Application', 'Presentation')
+$SourceDirs = @('Domain', 'Adapters', 'Application', 'Presentation', 'Composition')
 $MaxLines = 300 # CLAUDE.md rule; .claude/hooks/line_limit.py applies it to Write/Edit
 
 function Invoke-Native([string]$File, [string[]]$Arguments) {

@@ -8,10 +8,10 @@ local Lane = {}
 Lane.__index = Lane
 ns.BarLane = Lane
 
-local RING = 10 -- enemy casts remembered at once; an eleventh overwrites the oldest
-local SPAN = 0.25
+local RING = 6 -- enemy casts remembered at once; a seventh overwrites the oldest
 
-function Lane.New(api, parent, unusedAlpha)
+-- `fonts` is how many widths a line's signature has (D-23): each cell has that many links.
+function Lane.New(api, parent, unusedAlpha, fonts)
     local square = api.CreateFrame("Frame", nil, parent)
     local dimmed = square:CreateTexture(nil, "BACKGROUND")
     dimmed:SetAllPoints(square)
@@ -23,14 +23,15 @@ function Lane.New(api, parent, unusedAlpha)
         parent = parent,
         square = square,
         dimmed = dimmed,
+        fonts = fonts,
         places = {},
         times = {},
         next = 1,
     }, Lane)
 end
 
-local function newItem(api, square)
-    local cell = ns.SealedCell.New(api, square, -2, -1, SPAN)
+local function newItem(api, square, fonts)
+    local cell = ns.SealedCell.Chain(api, square, fonts, ns.SealedWidthMatch.SPAN)
     local icon = cell.content:CreateTexture(nil, "ARTWORK")
     icon:SetAllPoints(square)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -49,26 +50,27 @@ local function newItem(api, square)
     return { cell = cell, icon = icon, cooldown = cooldown, label = label }
 end
 
--- view: texture, duration, widths (one per way the line can read), tolerance, name.
--- Every ring place gets one cell per width. What the lane showed before is gone.
+-- view: texture, duration, signatures (one per way the line can read, each the widths in every
+-- font), tolerance, name. Every ring place gets one cell per signature. What the lane showed before
+-- is gone.
 function Lane:Assign(view)
     self.duration = view.duration
     self.dimmed:SetTexture(view.texture)
     for place = 1, RING do
         self.places[place] = self.places[place] or {}
-        for index, width in ipairs(view.widths) do
+        for index, widths in ipairs(view.signatures) do
             local item = self.places[place][index]
             if not item then
-                item = newItem(self.api, self.square)
+                item = newItem(self.api, self.square, self.fonts)
                 self.places[place][index] = item
             end
-            item.cell:SetRange(width - view.tolerance, width + view.tolerance)
+            item.cell:SetRanges(ns.Candidates.Ranges(widths, view.tolerance))
             item.icon:SetTexture(view.texture)
             item.label:SetText(view.name or "")
             item.cooldown:Clear()
         end
-        for index = #view.widths + 1, #self.places[place] do
-            self.places[place][index].cell:SetRange(-2, -1)
+        for index = #view.signatures + 1, #self.places[place] do
+            self.places[place][index].cell:SetRanges({})
             self.places[place][index].cooldown:Clear()
         end
     end
@@ -109,13 +111,13 @@ function Lane:Hide()
     self.square:Hide()
 end
 
--- An enemy cast line came at `at`; `width` is its width as the client gave it (possibly secret).
-function Lane:Feed(width, at)
+-- An enemy cast line came at `at`; `widths` is its signature as the client gave it (possibly secret).
+function Lane:Feed(widths, at)
     local place = self.next
     self.next = place % RING + 1
     self.times[place] = at
     for _, item in ipairs(self.places[place]) do
-        item.cell:Feed(width)
+        item.cell:FeedAll(widths)
         item.cooldown:SetCooldown(at, self.duration)
     end
 end

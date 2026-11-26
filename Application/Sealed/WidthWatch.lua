@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- Experiment (D-16): keep the candidate lines up to date with who could be casting. Only the target
 -- and the focus are candidates, when they are players, so the number of cells stays small.
--- Ports: client (PlayerName), display (IsOpen, Measure, SetCandidates), catalog, spellName(interrupt).
+-- Ports: client (PlayerName, LogStrings), display (IsOpen, Measure, SetCandidates), catalog, spellNames(interrupt).
 local WidthWatch = {}
 WidthWatch.__index = WidthWatch
 ns.SealedWidthWatch = WidthWatch
@@ -14,7 +14,7 @@ function WidthWatch.New(deps)
         client = deps.client,
         display = deps.display,
         catalog = deps.catalog,
-        spellName = deps.spellName,
+        spellNames = deps.spellNames,
     }, WidthWatch)
 end
 
@@ -40,8 +40,8 @@ function WidthWatch:Rebuild()
             names[#names + 1] = name
         end
     end
-    local list, clashes = Candidates.Build(names, self.catalog, self.spellName, function(text)
+    local list, clashes = Candidates.Build(names, self.catalog, self.spellNames, function(text)
         return display:Measure(text)
-    end)
+    end, self.client:LogStrings())
     display:SetCandidates(list, clashes)
 end

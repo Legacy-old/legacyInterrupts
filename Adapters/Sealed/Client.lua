@@ -4,7 +4,8 @@ local _, ns = ...
 -- function that accepts secrets (C_Spell.GetSpellName, GetSpellTexture); it is never inspected here.
 -- Uses: issecretvalue, GetTime, UnitCanAttack, C_Spell.GetSpellName, C_Spell.GetSpellTexture,
 -- C_CombatLog.AreFilteredEventsEnabled, SetFilteredEventsEnabled, the COMBATLOG window,
--- Blizzard_CombatLog_Filters, COMBATLOG_FILTER_HOSTILE_PLAYERS, _HOSTILE_UNITS, _MINE.
+-- Blizzard_CombatLog_Filters, COMBATLOG_FILTER_HOSTILE_PLAYERS, _HOSTILE_UNITS, _MINE,
+-- TEXT_MODE_A_STRING_*, ACTION_SPELL_CAST_SUCCESS, UNIT_YOU_DEST, C_AddOns.IsAddOnLoaded.
 local Client = {}
 Client.__index = Client
 ns.SealedClient = Client
@@ -46,11 +47,31 @@ function Client:PlayerName(unit)
     if self:IsSecret(isPlayer) or not isPlayer then
         return nil
     end
-    local name = api.GetUnitName(unit, true)
-    if self:IsSecret(name) or type(name) ~= "string" or name == "" then
+    return self:Name(unit)
+end
+
+-- GetUnitName is the game's own Lua and compares the realm inside: on a hidden name it raises
+-- (docs/combat-log-alignment.md). Called guarded; a name it will not give is no name.
+function Client:Name(unit)
+    local ok, name = pcall(self.api.GetUnitName, unit, true)
+    if not ok or self:IsSecret(name) or type(name) ~= "string" or name == "" then
         return nil
     end
     return name
+end
+
+-- The name of a unit's pet ("targetpet"), or nil when it has none or the client hides it.
+function Client:PetName(unit)
+    local api = self.api
+    if type(api.UnitExists) ~= "function" or type(api.GetUnitName) ~= "function" then
+        return nil
+    end
+    local pet = unit .. "pet"
+    local exists = api.UnitExists(pet)
+    if self:IsSecret(exists) or not exists then
+        return nil
+    end
+    return self:Name(pet)
 end
 
 -- A unit's class token ("MAGE"), or nil when the client hides it.
@@ -98,6 +119,41 @@ end
 -- loads), or nil. Edited only at logout, by Application/Sealed/LogSetup.lua.
 function Client:LogFilters()
     return self.api.Blizzard_CombatLog_Filters
+end
+
+-- The client's own strings for writing a cast line (Blizzard_CombatLog.lua builds every line from
+-- them), or nil when one is missing: the candidates are then built from our own guess.
+-- The same list in LegacyECDC and LegacyIncomingCC (docs/combat-log-alignment.md).
+local LOG_STRINGS = {
+    format = "TEXT_MODE_A_STRING_2",
+    source = "TEXT_MODE_A_STRING_SOURCE_UNIT",
+    dest = "TEXT_MODE_A_STRING_DEST_UNIT",
+    spell = "TEXT_MODE_A_STRING_SPELL",
+    action = "TEXT_MODE_A_STRING_ACTION",
+    braceUnit = "TEXT_MODE_A_STRING_BRACE_UNIT",
+    cast = "ACTION_SPELL_CAST_SUCCESS",
+    you = "UNIT_YOU_DEST",
+}
+
+function Client:LogStrings()
+    local strings = {}
+    for key, global in pairs(LOG_STRINGS) do
+        local value = self.api[global]
+        if self:IsSecret(value) or type(value) ~= "string" or value == "" then
+            return nil
+        end
+        strings[key] = value
+    end
+    return strings
+end
+
+-- Whether another addon is running (LegacyECDC and LegacyIncomingCC share our combat log filter).
+function Client:AddonLoaded(name)
+    local addOns = self.api.C_AddOns
+    if type(addOns) ~= "table" or type(addOns.IsAddOnLoaded) ~= "function" then
+        return false
+    end
+    return addOns.IsAddOnLoaded(name) and true or false
 end
 
 -- The client's unit masks for combat log filters.
