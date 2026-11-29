@@ -4,15 +4,16 @@ An interrupt tracker for WoW Forever, inspired by OmniBar. When the enemy player
 or focused uses their interrupt, its icon appears on a small bar with a countdown and the player's
 name, and disappears when the interrupt is ready again. It also sees interrupts that hit nothing.
 
-**Beta 0.1.10.** It has been seen working in duels against a mage (Counterspell, an earlier version) and a rogue (Kick, 0.1.6). Everything else
-below is expected to work and needs testers. Updating: replace the folder; coming from 0.1.0 the addon asks for one reload to
-put its combat log filter right.
+**Beta 0.1.11.** It has been seen working in duels against a mage (Counterspell, an earlier version) and a rogue (Kick, 0.1.6). Everything else
+below is expected to work and needs testers. Updating: close the game, replace the folder, then
+start the game again (a `/reload` is not enough: the game only sees the addon's new font files after
+a restart); coming from 0.1.0 the addon asks for one reload to put its combat log filter right.
 
 ## Install
 
-1. Unzip into `World of Warcraft\_forever_\Interface\AddOns`, so that the folder
-   `Interface\AddOns\LegacyInterrupts` exists.
-2. Log in. A dialog says the addon adds a combat log filter named "Interrupts" and needs one reload.
+1. With the game closed, unzip into `World of Warcraft\_forever_\Interface\AddOns`, so that the folder
+   `Interface\AddOns\LegacyInterrupts` exists (with its `Fonts` folder).
+2. Start the game and log in. A dialog says the addon adds a combat log filter named "Interrupts" and needs one reload.
    Press **Reload**. That is the whole setup.
 3. Target (or focus) an enemy player. When they use their interrupt, the icon shows.
 
@@ -28,6 +29,10 @@ sample icons; its tooltip says whether the combat log filter is ready). `/li` op
   filter name at the top of the Combat Log chat tab, a yellow warning under the bar tells you; click
   **Interrupts** there to switch back, or press the **Fix** button under the warning (`/li fix`),
   which reloads the interface and picks it again. At login the addon offers that reload by itself.
+- **Its own fonts loaded.** The addon measures combat log lines in four fonts of its own, which
+  nobody sees. If the game does not load them, a line under the bar and the minimap tooltip say so
+  and the addon uses the game's fonts, where a wrong icon is likelier: restart the game. `/li log`
+  says which fonts are in use.
 - **The enemy as your target or focus** at the moment they use the interrupt. A countdown that has
   started stays on the bar when you change target.
 

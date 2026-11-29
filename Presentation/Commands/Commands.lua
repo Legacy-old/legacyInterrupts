@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- The /li slash command.
 -- Ports: probe (Toggle, Mark), model (Test, Clear), bar (Refresh, ResetPosition), options (Open, Refresh), settings() returning
--- the settings table, output(text); version is the TOC version.
+-- the settings table, output(text); version is the TOC version; fonts (optional: Describe(), D-34).
 local Commands = {}
 Commands.__index = Commands
 ns.Commands = Commands
@@ -24,6 +24,7 @@ function Commands.New(deps, output)
         notes = deps.notes,
         settings = deps.settings,
         version = deps.version,
+        fonts = deps.fonts,
         output = output,
     }, Commands)
 end
@@ -99,6 +100,9 @@ function Commands:Handle(message)
         if wanted == "on" or wanted == "off" then
             self.logSetup:Want(wanted)
         else
+            if self.fonts then
+                self.output(self.fonts:Describe())
+            end
             self.logSetup:Report()
         end
     elseif command == "check" then

@@ -65,12 +65,7 @@ end
 local function composeSealed(api, db, settings, barClient, output)
     local sealedClient = ns.SealedClient.New(api)
     db.widthLog = {} -- diagnosis of the width match: this session's last lines only
-    -- Measures lines: the hidden ones from the client and our own candidates (D-16, D-18).
-    ns.widthProbe = ns.SealedWidthMatch.Probe.New(api, api.UIParent, function(value)
-        return sealedClient:IsSecret(value)
-    end)
-    -- Every font when the copies come from the client's own strings (D-27), else the first (D-26).
-    ns.bar.fonts = ns.Candidates.Matched(ns.widthProbe:Fonts(), sealedClient:LogStrings())
+    ns.ComposeFonts(api, db, sealedClient, output) -- ns.widthProbe, ns.fontWatch (D-34)
     local spellNames = ns.ComposeSpellNames(barClient)
     ns.audit = ns.SealedAudit.New({
         client = barClient,
@@ -138,6 +133,7 @@ local function composeSealed(api, db, settings, barClient, output)
         fix = function()
             ns.logSetup:Fix()
         end,
+        notice = ns.fontWatch,
     })
     ns.logFeed = ns.SealedLogFeed.New({
         client = sealedClient,
@@ -254,6 +250,7 @@ function ns.OnLoad(api, frame)
         audit = ns.audit,
         settings = settings,
         version = version,
+        fonts = ns.fontWatch,
     }, output)
 
     api.SLASH_LEGACYINTERRUPTS1 = "/li"

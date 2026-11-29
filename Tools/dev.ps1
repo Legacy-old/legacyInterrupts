@@ -145,6 +145,8 @@ function Invoke-Package {
     $stage = Join-Path ([IO.Path]::GetTempPath()) "$Name-package-$([Guid]::NewGuid().ToString('N'))"
     try {
         $contents = @("$Name.toc") + $toc.Files + @('README.md', 'LICENSE')
+        # The fonts lines are measured in (Tools/make_fonts.py): not in the TOC, loaded by path.
+        $contents += @(Get-ChildItem -LiteralPath (Join-Path $Root 'Fonts') -File -Filter '*.ttf' | ForEach-Object { "Fonts/$($_.Name)" })
         foreach ($file in $contents) {
             $target = Join-Path $stage "$Name/$file"
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null

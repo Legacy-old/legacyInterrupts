@@ -42,7 +42,11 @@ function Bar.New(api, deps)
         self:SavePosition()
     end)
     -- Lanes empty themselves when their cooldown has passed; looked at twice a second while any runs.
+    -- `onTick(now)` (optional, set after it is made) is called every frame the bar is shown.
     frame:SetScript("OnUpdate", function(_, elapsed)
+        if self.onTick then
+            self.onTick(self.client:Now())
+        end
         self.sinceTick = self.sinceTick + elapsed
         if self.lanesRunning and self.sinceTick >= 0.5 then
             self.sinceTick = 0
@@ -165,6 +169,19 @@ function Bar:BuildLanes(lingering, budget)
         end
     end
     self:Refresh()
+end
+
+-- The fonts lines are measured in changed (D-34): every lane goes, with what it shows, since its
+-- cells hold ranges and widths in the old fonts. `fonts` is how many each cell answers to now; an
+-- icon made for another number is never used again. SetLanes then gives the lanes back.
+function Bar:Reset(fonts)
+    for key in pairs(self.laneIcons) do
+        self:FreeLane(key)
+    end
+    if fonts ~= self.fonts then
+        self.spareLanes, self.fonts = {}, fonts
+    end
+    self.lanes, self.wanted, self.lanesRunning = {}, {}, false
 end
 
 function Bar:FreeLane(key)

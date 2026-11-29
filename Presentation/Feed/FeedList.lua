@@ -6,7 +6,7 @@ local _, ns = ...
 -- It is also a display of the log feed (IsOpen, PushLine, DropLine).
 -- Ports: lines (Add, Remove, Clear, Active), client (Now), settings(), keepLines(), anchor (the bar's
 -- handle), health() ("other" when the combat log is on a filter that is not ours), fix() (picks ours
--- again, by a reload).
+-- again, by a reload), notice (optional: Warning() -> text or nil, shown the same way, D-34).
 local FeedList = {}
 FeedList.__index = FeedList
 ns.FeedList = FeedList
@@ -26,6 +26,7 @@ function FeedList.New(api, deps)
         keepLines = deps.keepLines,
         health = deps.health,
         fix = deps.fix,
+        notice = deps.notice,
         anchor = deps.anchor,
         rows = {},
         sinceTick = 0,
@@ -120,11 +121,19 @@ function FeedList:Refresh()
     local now = self.client:Now()
     local active = settings.feedText and self.lines:Active(now, settings.feedSeconds, settings.feedRows) or {}
     local frame = self.frame
-    local warning = #active == 0 and self.warn
+    local notice = self.notice and self.notice:Warning()
+    local warning = #active == 0 and (self.warn or notice ~= nil)
     if warning then
-        active = { { text = WARNING[1], warning = true }, { text = WARNING[2], warning = true } }
+        active = {}
+        if notice then
+            active[1] = { text = notice, warning = true }
+        end
+        if self.warn then
+            active[#active + 1] = { text = WARNING[1], warning = true }
+            active[#active + 1] = { text = WARNING[2], warning = true }
+        end
     end
-    self.fixButton:SetShown(warning == true)
+    self.fixButton:SetShown(warning == true and self.warn == true)
     frame:SetShown(#active > 0)
     if #active == 0 then
         for _, row in ipairs(self.rows) do

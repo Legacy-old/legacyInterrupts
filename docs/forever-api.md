@@ -106,6 +106,29 @@ answered: `width sealed`, `width plain` or `width refused`.
 | Does a different instant leave the square empty? | Frost Nova, Fire Blast and the like | UNKNOWN |
 | How many candidates are equally wide? | The note at the bottom: "n candidates, m alike" | UNKNOWN (font dependent) |
 
+## The addon's own measuring fonts (D-34, 0.1.11)
+
+Lines are measured in `Fonts/LegacyWidth1..4.ttf` (`Presentation/Sealed/WidthMatch.lua`), the same
+files as LegacyECDC's. What is known was seen by LegacyECDC on 2026-11-28 (its `docs/forever-api.md`,
+"Observations", 10:12 to 11:28; build not recorded), not by this addon:
+
+| Fact | Evidence |
+|---|---|
+| `SetFont("Interface\\AddOns\\<addon>\\Fonts\\LegacyWidth1.ttf", 20, "")` loads a TrueType file from the addon's own folder; `GetFont()` then names that path | GAME (LegacyECDC) |
+| Not reliably at `ADDON_LOADED`: sometimes the font string keeps its previous font (after a `/reload`, all four named `Fonts\FRIZQT__.TTF`). Setting it again once a second works: taken at try 1 to 3. `SetFont` answered true when taken | GAME (LegacyECDC) |
+| New font files are only seen after a full restart of the game, not after a `/reload` | GAME (LegacyECDC) |
+| Each letter's width is rounded up to whole pixels, so the check ratio is not exact (7.67 for 8.417); the reach is 30 %, the game's fonts give about 1 | GAME (LegacyECDC) |
+| Widths measured at `ADDON_LOADED` are in other units than widths measured later (the UI scale is probably not applied yet; inference) | GAME (LegacyECDC) |
+| Lines are roughly 600 to 1,600 units wide, about 1.5 to 4 times wider than in the game's fonts | GAME (LegacyECDC) |
+| A real creature's cast line measured the same every time and matched its copy exactly in all four fonts, compared in Lua | GAME (LegacyECDC) |
+
+| Question for this addon | How to see it | Answer |
+|---|---|---|
+| Are the fonts taken here too? | `/li log`: "Measuring in the addon's own 4 fonts."; `widthLog.fonts` in the saved file | UNKNOWN |
+| Do the nested four-link comparison cells light with these fonts and widths? This addon never compares in Lua; the cells' `StatusBar` ranges are now 600 to 1,600 wide with a tolerance of 0.25 and a span of 0.02 | `/li check`, then a real interrupt of a targeted enemy player | UNKNOWN |
+| Does a late switch (fonts taken at try 2 or 3) leave the lanes right? | Restart the game, `/reload`, target an enemy at once, `/li log`, then an interrupt | UNKNOWN |
+| Is the warning shown when they never load (row under the bar, minimap tooltip)? | Remove the `Fonts` folder and restart | UNKNOWN |
+
 ## The sealed id prototype (D-11)
 
 `/li proto` shows the last six finished casts (`UNIT_SPELLCAST_SUCCEEDED`) of target, focus and
@@ -263,6 +286,19 @@ from an addon broke Blizzard's log until a reload on 70374. All SRC: GangWinrate
   - The text feed under the bar showed the same line at "1s", so both displays get each line.
   - Blizzard's tab also lists "cast Arcane Intellect [other player]": a destination can be a third
     player's name, which no candidate line covers yet.
+
+- 2026-11-28 12:08 to 12:10, owner, chat output and a screenshot on 0.1.11 after a restart of the
+  game (build not recorded).
+  - **The own fonts are taken in this addon too**: `/li log` says "Measuring in the addon's own 4
+    fonts." At which try is not known (no saved file was read).
+  - `/li check` with an enemy shaman targeted ("Grymm Galecutter", 60) answered "Grymm
+    Galecutter's Earth Shock should now show on the bar, counting down." The screenshot shows a
+    purple swirl icon (Earth Shock's) in the middle of the screen, under LegacyIncomingCC's test
+    label; whether it is this addon's lane and whether it counted down was not confirmed by the
+    owner. So the nested cells with the own fonts: probably lit, not established.
+  - With a friendly player targeted `/li check` says "Target a player of a class with an
+    interrupt first", though the reason is that the player is friendly (D-31). Wording only.
+  - Not seen: a real interrupt of an enemy lighting its lane in the own fonts.
 
 ## Lanes on the bar (D-18)
 

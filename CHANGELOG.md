@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.11 - 2026-11-28 (beta)
+
+- **Restart the game after updating** (a `/reload` is not enough): the addon now brings four font
+  files of its own, and the game only sees new files after a restart.
+- Combat log lines are measured in those fonts instead of the game's. Nobody sees them; they make it
+  far less likely that another spell's line is as wide as an interrupt's, and a player who replaced
+  the game's font files no longer changes anything. Not yet tried in game with this addon.
+- The game does not always take the fonts at once: they are tried again once a second, up to thirty
+  times, and the icons are built again when they are taken. If they never load, chat, a line
+  under the bar and the minimap tooltip say so, and the addon goes on with the game's fonts.
+- `/li log` says which fonts are in use.
+
 ## 0.1.10 - 2026-11-26 (beta)
 
 - Fixed: after a warlock changed pets, the Spell Lock icon still waited for the old pet's line and

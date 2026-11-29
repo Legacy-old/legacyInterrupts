@@ -2,7 +2,7 @@
 ## Title: LegacyInterrupts
 ## Notes: Shows when the enemy you target or focus has used their interrupt, with a countdown. Beta: tested on English clients only, see the README.
 ## Author: Legacy of G A N G
-## Version: 0.1.10
+## Version: 0.1.11
 ## SavedVariables: LegacyInterruptsDB
 
 Domain/Spells/Interrupts.lua
@@ -28,6 +28,7 @@ Application/Sealed/LogFeed.lua
 Application/Sealed/LogSetup.lua
 Application/Sealed/WidthWatch.lua
 Application/Sealed/Audit.lua
+Application/Sealed/FontWatch.lua
 Application/Probe/Events.lua
 Application/Probe/Probe.lua
 Presentation/Bar/Icon.lua
@@ -46,4 +47,5 @@ Presentation/Minimap/MinimapButton.lua
 Presentation/Commands/Commands.lua
 Composition/Spells.lua
 Composition/Minimap.lua
+Composition/Fonts.lua
 LegacyInterrupts.lua

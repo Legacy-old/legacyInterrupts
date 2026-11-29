@@ -172,6 +172,15 @@ function Panel:DropLine(entry)
     end
 end
 
+-- The fonts lines are measured in changed (D-34): the log lines on show go, and their squares are
+-- made again when the number of fonts differs. The candidates come back with WidthWatch:Rebuild.
+function Panel:Refonts(fonts)
+    if self.frame then
+        self.log:Refonts(fonts, self.deps.client:Now())
+        self.matchNote:SetText("")
+    end
+end
+
 function Panel:Clear()
     self.entries = {}
     self:Draw()

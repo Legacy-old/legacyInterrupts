@@ -14,6 +14,43 @@ the same file is in all three, and the filter, the fonts, the tolerance and how 
 built change in all three or not at all. `docs/research-2026-11-26.md` is what Blizzard's source, the API declarations and Wowhead say about
 seeing an enemy's interrupt. `docs/task.md` is the brief: what OmniBar does, what Forever allows, and the plan.
 
+<!-- wiki:begin (same in every addon; edit it in ../forever-addon-wiki/template/CLAUDE.md, then run tools/sync-addons.ps1 there) -->
+## Shared wiki
+
+`../forever-addon-wiki` (`C:\Users\lmna\repositories\forever-addon-wiki`) is the knowledge base
+shared by all the maintainer's addons. This repository reads from it and writes back to it. If the
+folder is missing, say so and carry on; never guess what it would have said.
+
+**Read before work.**
+
+- Its `README.md` is the index. Before relying on client behaviour, read the page for the area
+  under `docs/forever-api/` (WoW Forever, interface 16001) or `docs/classic-era-api.md` (Classic
+  Era, 11509). They are different clients: never carry a fact from one to the other.
+- Before designing something hard, read `docs/techniques/` and `docs/mistakes-and-dead-ends.md`.
+  Before copying a file from another addon, find its best copy in `docs/source-map.md`.
+- Where the wiki and this repository disagree, this repository's decisions and newer in-game
+  observations win, and the wiki page is corrected in the same session.
+
+**Write back when this addon learns something**, in the same session, without being asked:
+
+| Discovery | Where it goes |
+|---|---|
+| A client fact (an API exists, is secret, is blocked; an event fires or does not) | This repository's own client-facts file first (`docs/forever-api.md` where there is one), then the matching wiki page, with date, build and evidence class |
+| A technique or a reusable module | `docs/techniques/pattern-catalog.md` and `docs/source-map.md` |
+| A mistake or a dead end | `docs/mistakes-and-dead-ends.md` |
+| A better scaffold file (`Tools/`, `.claude/`, test support) | `template/`, then `pwsh template/Tools/dev.ps1 check` in the wiki |
+| A new version, state, name or licence decision for this addon | `docs/01-addon-catalog.md` |
+
+The wiki's own `CLAUDE.md` has the rules for editing it (evidence classes, citing
+`../<repo>/path/File.lua`, privacy). The wiki is private: none of its text goes into this
+repository's `README.md`, changelog or anything else that ships. List wiki edits in the final
+summary; committing them is the maintainer's call.
+
+**Update from the wiki.** This section, and the scaffold this repository started from, are kept
+current from the wiki: `docs/08-keeping-addons-in-sync.md` there says how. Do not edit this section
+here.
+<!-- wiki:end -->
+
 ## Layout
 
 | Path | What lives there |
@@ -23,8 +60,9 @@ seeing an enemy's interrupt. `docs/task.md` is the brief: what OmniBar does, wha
 | `Adapters/` | Wrappers around client APIs. Receive `api`, never read globals |
 | `Application/` | Orchestration of domain rules and adapters (use cases) |
 | `Presentation/` | Slash commands and UI |
-| `Composition/` | Wiring helpers the root calls (`Spells.lua`, `Minimap.lua`). Receive `api` and ports as parameters, read other parts from `ns` only when called; never read `_G` |
+| `Composition/` | Wiring helpers the root calls (`Spells.lua`, `Minimap.lua`, `Fonts.lua`). Receive `api` and ports as parameters, read other parts from `ns` only when called; never read `_G` |
 | `LegacyInterrupts.lua` | Lifecycle, event routing and wiring. The only file that touches `_G` |
+| `Fonts/` | The measuring fonts (D-34), byte for byte LegacyECDC's; built by `Tools/make_fonts.py`, loaded by path, not in the TOC |
 | `Tests/**/*_test.lua` | Offline Lua 5.1 tests; each file returns a table of named test functions. `Tests/Support/fake_client.lua` is the shared fake client |
 | `Tools/dev.ps1` | Every dev task: `check`, `format`, `test`, `lines`, `package`, `link` |
 | `Tools/ledger.py`, `Tools/ledger_graph.py` | Task ledger: `new`, `move`, `ready`, `render`, `check` |
@@ -64,7 +102,7 @@ Within each layer, one folder per feature: `<Layer>/<Feature>/<Module>.lua`. No 
 | `Options`: the options panel (T-002), in the game's Settings window or its own window | — (edits through `Settings/Settings.lua`: `Option`, `Get`, `Set`, `SetTracked`) | — | — (`Bars/Client.lua` `SpellName`) | `Options/Widgets.lua` (check, slider with number box, choice, button), `Options/Options.lua` |
 | `Minimap`: the minimap button (D-25) | — | — | — | `Minimap/MinimapButton.lua`; wired in `Composition/Minimap.lua` |
 | `Feed`: the text feed under the bar (D-15) | `Lines.lua` (recent lines, expiry) | — (fed by `Sealed/LogFeed.lua`) | — | `Feed/FeedList.lua` |
-| `Sealed`: recognising an enemy interrupt from combat log line widths, the production path (filter D-13, widths D-16, D-27); `/li proto` is its test window (D-11) | `Runs.lua` (ids as lo..hi runs), `LogFilter.lua` (our combat log filter, D-13), `Candidates.lua` (expected lines and widths, D-16) | `Watch.lua` (finished casts of target, focus, hostile nameplates), `LogFeed.lua` (combat log lines, D-12), `LogSetup.lua` (the filter set up by itself, D-17; written at logout), `WidthWatch.lua` (candidates for the width match, D-16), `Audit.lua` (`/li audit`, D-23) | `Sealed/Client.lua` (secret-safe reads) | `Sealed/Cell.lua` (two bars, two clips), `Row.lua`, `WidthMatch.lua`, `LogLines.lua`, `Panel.lua`; `Setup/ReloadPrompt.lua` |
+| `Sealed`: recognising an enemy interrupt from combat log line widths, the production path (filter D-13, widths D-16, D-27); `/li proto` is its test window (D-11) | `Runs.lua` (ids as lo..hi runs), `LogFilter.lua` (our combat log filter, D-13), `Candidates.lua` (expected lines and widths, D-16) | `Watch.lua` (finished casts of target, focus, hostile nameplates), `LogFeed.lua` (combat log lines, D-12), `LogSetup.lua` (the filter set up by itself, D-17; written at logout), `WidthWatch.lua` (candidates for the width match, D-16), `Audit.lua` (`/li audit`, D-23), `FontWatch.lua` (the addon's own measuring fonts tried again, D-34; wired in `Composition/Fonts.lua`) | `Sealed/Client.lua` (secret-safe reads) | `Sealed/Cell.lua` (two bars, two clips), `Row.lua`, `WidthMatch.lua`, `LogLines.lua`, `Panel.lua`; `Setup/ReloadPrompt.lua` |
 | `Probe`: `/li probe`, a recording of what the client reports (T-001) | `Describe.lua` (value to safe text), `Recorder.lua` (session, cap, counts) | `Events.lua` (what to listen to and keep), `Probe.lua` | `Calls.lua` (guarded calls), `Client.lua`, `Store.lua` (`LegacyInterruptsDB.probe`) | `Commands/Commands.lua` |
 
 Add a row per feature as it appears.

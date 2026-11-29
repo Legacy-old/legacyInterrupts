@@ -101,7 +101,19 @@ function Frame:GetStringWidth()
     if rawequal(self.text, Fake.SECRET) then
         return Fake.SECRET
     end
-    return type(self.text) == "string" and #self.text * 6 or 0
+    if self.api.missingFonts and self.api.missingFonts[self.font] then
+        return 0 -- a font file this client does not have
+    end
+    -- One of the addon's own fonts, loaded: its check letters measure as that font's must.
+    local own = self.font and self.api.fontWidths and self.api.fontWidths[self.font]
+    if own and own[self.text] then
+        return own[self.text]
+    end
+    return type(self.text) == "string" and #self.text * 6 * (own and own.scale or 1) or 0
+end
+
+function Frame:SetFont(path)
+    self.font = path
 end
 
 function Frame:GetPoint()
@@ -225,9 +237,22 @@ function Fake.Frames(api, kind, template)
     return found
 end
 
+-- What the addon's own fonts (Presentation/Sealed/WidthMatch.lua) measure their check letters as;
+-- any other text `scale` (default 1) times as wide as in the game's fonts.
+function Fake.OwnFonts(ns, scale)
+    local widths = {}
+    for _, font in ipairs(ns.SealedWidthMatch.OWN) do
+        widths[ns.SealedWidthMatch.FOLDER .. font.file] =
+            { [font.wide] = 10 * font.ratio, [font.narrow] = 10, scale = scale }
+    end
+    return widths
+end
+
 -- Loads the addon into a fresh fake client and returns the client and the event frame.
-function Fake.Load(ns, addonName)
+-- `noOwnFonts`: the client does not load the addon's font files.
+function Fake.Load(ns, addonName, noOwnFonts)
     local api = Fake.New()
+    api.fontWidths = not noOwnFonts and Fake.OwnFonts(ns) or nil
     local frame = ns.Start(api)
     frame:Fire("ADDON_LOADED", addonName)
     return api, frame

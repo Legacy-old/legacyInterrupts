@@ -1,4 +1,4 @@
-local _, ns = ...
+local addonName, ns = ...
 
 -- Choosing an interrupt icon by the WIDTH of a hidden combat log line (D-16, D-23).
 --   Probe: for each of several fonts, two font strings. One takes the hidden line and is asked how
@@ -8,6 +8,8 @@ local _, ns = ...
 --   Match: a small square with a pool of comparison cells (Cell.lua), for the prototype window.
 --          Each cell is given one candidate's signature as its ranges, its interrupt's icon and a
 --          cooldown. Fed a line's signature, the client shows the cell whose ranges hold it.
+-- The fonts are the addon's own (Fonts/, built by Tools/make_fonts.py), as in LegacyECDC (its
+-- D-22; D-34 here); the game's while ours have not loaded.
 local WidthMatch = {}
 WidthMatch.__index = WidthMatch
 ns.SealedWidthMatch = WidthMatch
@@ -16,47 +18,133 @@ ns.SealedWidthMatch = WidthMatch
 WidthMatch.SPAN = 0.02
 WidthMatch.POOL = 32
 
--- The fonts of a signature. Different typefaces, so that two lines equally wide in one are not in
--- the other; larger sizes spread widths further apart. A font the client cannot load is left out.
+-- The addon's own fonts. Nobody sees the font strings, so only how wide each character is matters:
+-- every character has a width drawn at random, separately in each font, so two different lines are
+-- as good as never equally wide in all four, and a player who replaced the game's font files
+-- changes nothing. A font counts as loaded only when ten of its `wide` letter measure `ratio`
+-- times ten of its `narrow` one: a font string whose file did not load keeps another font and
+-- would measure something else. This block is printed by Tools/make_fonts.py.
+local OWN = {
+    { file = "LegacyWidth1.ttf", size = 20, wide = "yyyyyyyyyy", narrow = "hhhhhhhhhh", ratio = 4.684 },
+    { file = "LegacyWidth2.ttf", size = 20, wide = "zzzzzzzzzz", narrow = "uuuuuuuuuu", ratio = 8.806 },
+    { file = "LegacyWidth3.ttf", size = 20, wide = "iiiiiiiiii", narrow = "llllllllll", ratio = 8.417 },
+    { file = "LegacyWidth4.ttf", size = 20, wide = "dddddddddd", narrow = "yyyyyyyyyy", ratio = 7.743 },
+}
+WidthMatch.OWN = OWN
+WidthMatch.FOLDER = "Interface\\AddOns\\" .. (addonName or "LegacyInterrupts") .. "\\Fonts\\"
+WidthMatch.RATIO_REACH = 0.3 -- each letter is rounded up to whole pixels (seen: 7.67 for 8.417); the game's fonts give about 1
+
+-- The game's fonts, used when one of ours does not load. Different typefaces, so that two lines
+-- equally wide in one are not in the other, unless the player replaced the files. A font the
+-- client cannot load is left out.
 -- Audit of 2026-11-26 (17,285 spell names, real client): one font left 1,770 names as wide as an
 -- interrupt's, two fonts 110, among them spells of the same class (Execute as wide as Pummel,
 -- Shield Slam as wide as Shield Bash). Each further typeface removes most of what is left.
-local FONTS = {
+local STOCK = {
     { object = "GameFontHighlightSmall" },
-    { file = "Fonts\\ARIALN.TTF", size = 20 },
-    { file = "Fonts\\MORPHEUS.TTF", size = 20 },
-    { file = "Fonts\\SKURRI.TTF", size = 20 },
+    { path = "Fonts\\ARIALN.TTF", size = 20 },
+    { path = "Fonts\\MORPHEUS.TTF", size = 20 },
+    { path = "Fonts\\SKURRI.TTF", size = 20 },
 }
 
 local Probe = {}
 Probe.__index = Probe
 WidthMatch.Probe = Probe
 
+local function plainWidth(text, value)
+    text:SetText(value)
+    local width = text:GetStringWidth()
+    return type(width) == "number" and width or 0
+end
+
+-- Sets a font string to one of our fonts and says whether it then measures as that font must, with
+-- what was seen, for diagnosis: what SetFont answered, the two widths, the font the client names.
+local function setOurs(text, font)
+    local answered = text:SetFont(WidthMatch.FOLDER .. font.file, font.size, "")
+    local wide, narrow = plainWidth(text, font.wide), plainWidth(text, font.narrow)
+    local ours = narrow > 0 and math.abs(wide / narrow - font.ratio) <= font.ratio * WidthMatch.RATIO_REACH
+    local named = text:GetFont()
+    return ours,
+        string.format(
+            "%s: %s; SetFont answered %s; wide %.3f, narrow %.3f, expected ratio %.3f; the client names it %s",
+            font.file,
+            ours and "ours" or "not ours",
+            tostring(answered),
+            wide,
+            narrow,
+            font.ratio,
+            type(named) == "string" and named or "nothing"
+        )
+end
+
+-- Starts measuring in the game's fonts and tries ours at once; `Try` tries them again later.
 function Probe.New(api, parent, isSecret)
     local holder = api.CreateFrame("Frame", nil, parent)
     holder:SetSize(1, 1)
     holder:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     holder:SetAlpha(0) -- laid out, never seen
     local function fontString(font)
-        local text = holder:CreateFontString(nil, "ARTWORK", font.object or FONTS[1].object)
-        if font.file then
-            text:SetFont(font.file, font.size, "")
+        local text = holder:CreateFontString(nil, "ARTWORK", font.object or STOCK[1].object)
+        if font.path then
+            text:SetFont(font.path, font.size, "")
         end
         text:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
         text:SetWordWrap(false)
         return text
     end
-    local fonts = {}
-    for index, font in ipairs(FONTS) do
+    local stock, ours = {}, {}
+    for index, font in ipairs(STOCK) do
         local plain = fontString(font)
-        plain:SetText("Test")
-        local width = plain:GetStringWidth()
         -- The first font always counts; a further one only if it measures something.
-        if index == 1 or (type(width) == "number" and width > 0) then
-            fonts[#fonts + 1] = { plain = plain, sealed = fontString(font) }
+        if index == 1 or plainWidth(plain, "Test") > 0 then
+            stock[#stock + 1] = { plain = plain, sealed = fontString(font) }
         end
     end
-    return setmetatable({ fonts = fonts, sealed = fonts[1].sealed, plain = fonts[1].plain, isSecret = isSecret }, Probe)
+    for index, font in ipairs(OWN) do
+        ours[index] = { plain = fontString(font), sealed = fontString(font) }
+    end
+    local probe = { fonts = stock, ours = ours, isSecret = isSecret, own = false, missing = {}, checks = {}, tries = 0 }
+    setmetatable(probe, Probe)
+    probe.sealed, probe.plain = stock[1].sealed, stock[1].plain -- the first font's
+    probe:Try()
+    return probe
+end
+
+-- Sets our fonts (again) and takes them into use when every font string measures as its font must.
+-- The client does not always take a font file the first time it is asked (2026-11-28: taken at
+-- login after a restart of the game, not at the load after a /reload). Returns whether the fonts
+-- changed: every width measured before is then in other fonts and worth nothing.
+function Probe:Try()
+    if self.own then
+        return false
+    end
+    self.tries = self.tries + 1
+    local missing, checks = {}, {}
+    for index, font in ipairs(OWN) do
+        local plainOurs, note = setOurs(self.ours[index].plain, font)
+        local sealedOurs = setOurs(self.ours[index].sealed, font)
+        checks[index] = "try " .. self.tries .. ": " .. note
+        if not (plainOurs and sealedOurs) then
+            missing[#missing + 1] = font.file
+        end
+    end
+    self.missing, self.checks = missing, checks
+    if #missing > 0 then
+        return false
+    end
+    self.fonts, self.own = self.ours, true
+    self.sealed, self.plain = self.fonts[1].sealed, self.fonts[1].plain
+    return true
+end
+
+-- Whether lines are measured in the addon's own fonts; if not, the files that did not load.
+function Probe:Own()
+    return self.own, self.missing
+end
+
+-- What each of our fonts measured when it was last tried, as text, and how often they were tried.
+function Probe:Checks()
+    return self.checks, self.tries
 end
 
 function Probe:Fonts()

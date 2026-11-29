@@ -24,6 +24,9 @@ function ns.ComposeMinimap(api, db, settings, barClient, version, output)
                 lines[1] = { "Combat log filter not set up yet: /reload", false }
             end
             lines[2] = { settings().locked and "Bar: locked" or "Bar: unlocked, drag its handle", true }
+            if ns.fontWatch and ns.fontWatch:Warning() then
+                lines[3] = { ns.fontWatch:Warning(), false } -- D-34
+            end
             return lines
         end,
         openOptions = function()

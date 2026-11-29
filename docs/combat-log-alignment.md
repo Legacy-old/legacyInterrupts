@@ -12,7 +12,7 @@ by an offline test only, **ASSUMED** reasoned, **UNKNOWN** not yet looked at.
 
 Written 2026-11-26; brought up to date the same day after the drill of the three addons (each
 addon's `docs/drill-2026-11-26.md`). Client build of the game observations: 1.60.1.71139 where
-recorded.
+recorded. On 2026-11-28 the fonts changed to the addons' own (section 4a).
 
 ## 1. The addons and their files
 
@@ -42,7 +42,9 @@ A change to any row is a change in all three addons, released together.
 | Events and colours | `SPELL_CAST_SUCCESS` 255 128 0 ("cast"), `SPELL_INTERRUPT` 255 0 255, `SPELL_MISSED` and its ten `SPELL_MISSED_<TYPE>` 255 255 0 | The colour is how Lua knows a line is a finished cast |
 | Filter entries | 1: the events, sources hostile players and hostile units. 2: the same events, destination mine | Only entry 1's event list counts; entry 2 must exist |
 | Kind of a line | colour within 1/255 per channel (`LogFilter.KindOf`) | Colours arrive rounded |
-| Fonts | `GameFontHighlightSmall`; `Fonts\ARIALN.TTF`, `MORPHEUS.TTF`, `SKURRI.TTF` at size 20, no flags; word wrap off | A width only means something in the font it was measured in. LegacyECDC also sends widths to group members |
+| Fonts | The addons' own: `Fonts\LegacyWidth1.ttf` to `LegacyWidth4.ttf` in each addon's folder, the same four files byte for byte, at size 20, no flags; word wrap off. The game's (`GameFontHighlightSmall`; `Fonts\ARIALN.TTF`, `MORPHEUS.TTF`, `SKURRI.TTF` at size 20) only while the own ones have not loaded (section 4a) | A width only means something in the font it was measured in. LegacyECDC also sends widths to group members |
+| The font files | Built by `Tools/make_fonts.py` (the same script in all three; `SEED` 16001, widths 250 to 2250 thousandths of the size). Never edited by hand; a change is a new set for all three and a new `Protocol.VERSION` in LegacyECDC | Two copies that differ measure differently |
+| The load check | The `OWN` table (per font: ten of a `wide` letter measure `ratio` times ten of a `narrow` one), `RATIO_REACH = 0.3`, `Probe:Try`, and trying again once a second, thirty times | A font string whose file was not taken keeps another font and would measure something else |
 | Tolerance | `Candidates.TOLERANCE = 0.25` | Covers rounding only; wider lets other spells in |
 | Bar span | `SPAN = 0.02` | How sharp a comparison cell's edge is |
 | Client strings | the eight in `LOG_STRINGS` (section 3) | The copy is built from them |
@@ -110,6 +112,37 @@ is skipped; the colour gives the kind; for each font a hidden font string takes 
 plain numbers in Lua instead (`Match.lua`, section 6). Each addon keeps two font
 strings per font, one for the client's lines and one for its own copies, under one invisible
 holder on `UIParent`.
+
+## 4a. The addons' own fonts (since 2026-11-28)
+
+The font strings that measure are never seen, so only how wide each character is matters. The four
+files give every character a width drawn at random, separately in each font. Two different lines
+are then far less often equally wide in all four, and a player who replaced the game's font files
+changes nothing. The widths are random on purpose: not chosen so that a width spells out the
+letters. An addon still only asks whether a line is as wide as one it expects.
+
+| Observation (all 2026-11-28, LegacyECDC, build not recorded) | Status |
+|---|---|
+| A TrueType file in the addon's folder loads with `SetFont("Interface\AddOns\<addon>\Fonts\Name.ttf", 20, "")`; `GetFont()` then names that path | GAME |
+| Not always at the first asking: at the load the font string sometimes keeps its old font. Set again once a second it was taken at the first to third try | GAME, four sessions |
+| A file added while the game runs is not found after a `/reload`: the game must be restarted | GAME |
+| A letter's width is its width in pixels rounded up, times the pixel (0.6662 units at the scale measured); a width measured at the load is in other units than one measured seconds later | GAME, inferred from saved widths, fits to 0.003 |
+| A creature's real cast line ("[Moontouched Owlbeast] cast Moonfire [You].") and its copy: 962.065 / 1023.360 / 883.448 / 1132.625 both | GAME |
+| Spell names as wide as one of LegacyECDC's 207 tracked names, in 1, 2, 3, 4 fonts: 10,269 / 34 / 1 / 1, against 45,405 / 3,192 / 105 / 3 in the game's fonts the same day | GAME, `/ecdc audit` |
+| The one left (Exorcism = Exorcist) cannot be equal by the font files | UNKNOWN why |
+| An enemy player's line, the form without a destination, a battleground | UNKNOWN in these fonts |
+| The nested comparison cells of LegacyInterrupts and LegacyIncomingCC with these fonts and widths (lines are now about 600 to 1,600 units wide) | UNKNOWN: only LegacyECDC, which compares in Lua, was seen |
+| Widths on two clients at different UI scales | UNKNOWN; they depend on the pixel |
+
+Rules that follow, the same in all three:
+
+- An addon starts in the game's fonts and takes its own when all four pass the load check. Until
+  then, and for good after thirty tries, it measures in the game's fonts as before and says so.
+- When the fonts are taken late, everything measured before is dropped or measured again. A width
+  in one set is never compared with a width or a range in the other.
+- After installing or updating, the player restarts the game.
+- What drives the tries differs: LegacyECDC and LegacyInterrupts try from their bar's tick
+  (LegacyInterrupts only while its bar is drawn), LegacyIncomingCC from a chain of timers.
 
 ## 5. Installed together
 
@@ -184,8 +217,9 @@ LegacyIncomingCC needs nothing the filter lacks: it uses cast lines only.
 | Whose lines are expected | target and focus when players, not the player and not plainly friendly; a pet's interrupt under the pet's name | every enemy player once targeted (not friendly, class known), up to 40, the bar shows the target's; a pet's spell under the pet's name once the pet was seen | target, focus, nameplates: players, hostile unless friendly ones are wanted; 4 by default, 8 at most |
 | Forms of a line | "[You]" and no destination | "[You]" and no destination | "[You]" and no destination; a party member's name for single-target class instants; for a defensive no destination or the caster's own name |
 | Names of a spell | every name the client has for its ids | one name per catalog entry | every name the client has for its ids |
-| A unit's name | `GetUnitName(unit, true)` | `GetUnitName(unit, true)` | `UnitName`, joined as "Name-Realm" (`GetUnitName` raises on a hidden name) |
+| A unit's name | `GetUnitName(unit, true)` | `GetUnitName(unit, true)`, guarded | `GetUnitName(unit, true)`, guarded, since 0.1.3; `UnitName` joined as "Name-Realm" only without it. Before, a two-word name was expected as "Grymm-Galecutter", which the log never writes (GAME, 2026-11-28: the game and LegacyInterrupts name that target "Grymm Galecutter") |
 | Fonts matched | all loaded when the client strings are there; the first only with the fallback cut | all loaded | all loaded |
+| Who an icon may be for | the caster expected | only a spell the enemy's race and class can have (its D-23) | the caster expected |
 | Comparison | nested cells (`Cell.Chain`) | in Lua, plain numbers only (`Match.Find`) | nested cells (`Cell.Chain`) |
 | Lines measured | every line, any kind | cast lines | cast lines |
 | A cast line close to a cast event (a hard cast) | kept for the lanes; left out of the text feed and the prototype window, within 0.5 s | kept | kept |
@@ -201,6 +235,9 @@ judged sound by two different rules, and only LegacyIncomingCC kept the filter f
 Verified: **LegacyECDC's cast lines light with the construction of section 3** (0.1.5, one duel
 with a mage, 2026-11-26). Nothing else in this file has been seen on the client since the change.
 
+Since 2026-11-28: the own fonts are in all three (LegacyECDC 0.2.6, LegacyInterrupts 0.1.11,
+LegacyIncomingCC 0.1.3). Seen in game, as far as section 4a says: in LegacyECDC only.
+
 Still to test, in this order:
 
 | Addon | Test | Shows |
@@ -211,6 +248,7 @@ Still to test, in this order:
 | LegacyIncomingCC | duel with a watched instant or item used on you; `/reload`; read `widthLog` | the copy; never compared with a real line before |
 | LegacyIncomingCC | the same with a party member as the destination, and an enemy's defensive | the forms only this addon expects; the defensive forms are ASSUMED |
 | all three together | install all, log in, one reload, `/li log`, `/ecdc log`, `/licc status`; then `/licc log off` and a reload | one filter, picked, kept |
+| LegacyInterrupts, LegacyIncomingCC | the same two tests after the change to the own fonts; the status command says which fonts are in use | the cells with the own fonts and their wider lines |
 | any | an enemy with a raid target marker | UNKNOWN: with `unitIcons` on, the game may put the marker's icon before the name, which the copy leaves out |
 | any | a non-English client | the copy uses the client's words; never run |
 

@@ -12,10 +12,18 @@ LogLines.LINE_HEIGHT = 28
 
 local SQUARE = 24
 
+-- A line's width match square, at the right end of its line, with a link per font in each cell.
+local function newMatch(self, top)
+    local match = ns.SealedWidthMatch.New(self.api, self.parent, SQUARE, self.fonts)
+    match.square:SetPoint("TOPLEFT", self.parent, "TOPLEFT", 12 + self.width + 6, top)
+    return match
+end
+
 -- `api` and `texture(id)` are for the width match squares (D-16), one at the right end of each line.
 function LogLines.New(parent, y, width, api, texture, fonts)
     local self = setmetatable({ lines = {}, entries = {}, texture = texture, candidates = {} }, LogLines)
     width = width - SQUARE - 6
+    self.api, self.parent, self.width, self.fonts = api, parent, width, fonts
     for index = 1, LogLines.COUNT do
         local top = y - (index - 1) * LogLines.LINE_HEIGHT
         local text = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -26,9 +34,7 @@ function LogLines.New(parent, y, width, api, texture, fonts)
         local facts = parent:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
         facts:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, top - 12)
         facts:SetJustifyH("LEFT")
-        local match = ns.SealedWidthMatch.New(api, parent, SQUARE, fonts)
-        match.square:SetPoint("TOPLEFT", parent, "TOPLEFT", 12 + width + 6, top)
-        self.lines[index] = { text = text, facts = facts, match = match }
+        self.lines[index] = { text = text, facts = facts, match = newMatch(self, top), top = top }
     end
     return self
 end
@@ -106,4 +112,19 @@ end
 function LogLines:Clear(now)
     self.entries = {}
     self:Draw(now)
+end
+
+-- The fonts lines are measured in changed (D-34): the lines on show and the candidates were
+-- measured in the old ones, so both go. A square made for another number of fonts is replaced.
+function LogLines:Refonts(fonts, now)
+    local replace = fonts ~= self.fonts
+    self.fonts = fonts
+    for _, line in ipairs(self.lines) do
+        if replace then
+            line.match.square:Hide()
+            line.match = newMatch(self, line.top)
+        end
+        line.match:Assign({}, 0, self.texture)
+    end
+    self:Clear(now)
 end
